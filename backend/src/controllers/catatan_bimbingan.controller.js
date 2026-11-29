@@ -74,10 +74,28 @@ async function ubahCatatan(req, res, next) {
     }
 }
 
+async function hapusCatatan(req, res, next) {
+    try {
+        const { idAntrian, idCatatan } = req.params;
+        const idPengguna = res.locals.idPengguna;
+
+        const sukses = await catatanService.hapusCatatan(idAntrian, idCatatan, idPengguna);
+
+        if (!sukses) {
+            throw ApiError.notFound('Catatan tidak ditemukan atau Anda tidak memiliki izin menghapusnya.');
+        }
+
+        return sendSuccess(res, 'Catatan bimbingan berhasil dihapus.', { id_catatan: idCatatan }, 200);
+    } catch (err) {
+        next(err);
+    }
+}
+
 module.exports = {
     validasiId,
     validasiIsi,
     ambilCatatan,
     tambahCatatan,
     ubahCatatan,
+    hapusCatatan,
 };
