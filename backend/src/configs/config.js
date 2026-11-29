@@ -22,5 +22,13 @@ module.exports = {
   
   cors: {
     origin: process.env.CLIENT_URL,
+  },
+  
+  storage: {
+    maxFileSize: parseInt(process.env.MAX_FILE_SIZE, 10) || 20 * 1024 * 1024, // 20 MB (SRS)
+    uiRecommendedSize: 10 * 1024 * 1024, // 10 MB (Project Plan / UI)
+    revisiDir: process.env.STORAGE_REVISI_DIR
+      ? path.resolve(process.env.STORAGE_REVISI_DIR)
+      : path.resolve(__dirname, '../../storage/private_berkas'),
   }
 };

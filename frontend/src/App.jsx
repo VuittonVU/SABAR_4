@@ -1,14 +1,22 @@
 import { useEffect, useState } from 'react';
 import './App.css';
-import { KelolaJadwal } from './Pages/Kelola_Jadwal/Kelola_Jadwal.jsx';
-import { DashboardDosen } from './Pages/Dashboard_Dosen/Dashboard_Dosen.jsx';
-import { KelolaAntrean } from './Pages/Kelola_Antrean/Kelola_Antrean.jsx';
-import { Riwayat } from './Pages/Riwayat/Riwayat.jsx';
-import { DashboardMahasiswa } from './Pages/DashboardMahasiswa.jsx';
-import { AmbilAntrean } from './Pages/AmbilAntrean.jsx';
-import { BerkasRevisi } from './Pages/BerkasRevisi.jsx';
-import { Notifikasi } from './Pages/Notifikasi.jsx';
-import { DashboardAdmin } from './Pages/DashboardAdmin.jsx';
+import { AppLayout } from './components/AppLayout.jsx';
+
+// Halaman Mahasiswa
+import { DashboardMahasiswa } from './pages/mahasiswa/DashboardMahasiswa.jsx';
+import { AmbilAntrean } from './pages/mahasiswa/AmbilAntrean.jsx';
+import { BerkasRevisi } from './pages/mahasiswa/BerkasRevisi.jsx';
+import { Notifikasi } from './pages/mahasiswa/Notifikasi.jsx';
+
+// Halaman Dosen
+import { DashboardDosen } from './pages/dosen/DashboardDosen.jsx';
+import { KelolaJadwal } from './pages/dosen/KelolaJadwal.jsx';
+import { KelolaAntrean } from './pages/dosen/KelolaAntrean.jsx';
+import { Riwayat } from './pages/dosen/Riwayat.jsx';
+
+// Halaman Admin & Profil Bersama
+import { DashboardAdmin } from './pages/admin/DashboardAdmin.jsx';
+import { Profil } from './pages/Profil.jsx';
 
 const forms = {
   '/login': {
@@ -176,26 +184,26 @@ export default function App() {
     window.scrollTo(0, 0);
   }
 
-  async function handleLogout() {
-    try {
-      const token = localStorage.getItem('token');
-      if (token) {
-        await fetch('/api/auth/logout', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-        });
-      }
-    } catch (err) {
-      console.error('Logout error:', err);
-    } finally {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      setCurrentUser(null);
-      go('/login');
+  function handleLogout() {
+    const token = localStorage.getItem('token');
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setCurrentUser(null);
+
+    if (token) {
+      fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      }).catch((err) => {
+        console.error('Logout error:', err);
+      });
     }
+
+    // Navigasi langsung ke /login dengan hard reset untuk mencegah race condition effect
+    window.location.href = '/login';
   }
 
   function handleLoginSuccess(authData) {
@@ -236,49 +244,63 @@ export default function App() {
     }
   }, [path, currentUser]);
 
-  // Halaman Dashboard Dosen
-  if (path === "/dashboard-dosen") {
-    return <DashboardDosen onNavigate={go} onLogout={handleLogout} user={currentUser} />;
-  }
+  // Routing Halaman Aplikasi Terotentikasi (Terstandarisasi dengan AppLayout)
+  const authenticatedPages = {
+    '/dashboard-dosen': {
+      title: 'Dashboard Dosen',
+      component: <DashboardDosen onNavigate={go} onLogout={handleLogout} user={currentUser} />,
+    },
+    '/kelola-jadwal': {
+      title: 'Jadwal & Kuota',
+      component: <KelolaJadwal onNavigate={go} onLogout={handleLogout} user={currentUser} />,
+    },
+    '/kelola-antrean': {
+      title: 'Kelola Antrean',
+      component: <KelolaAntrean onNavigate={go} onLogout={handleLogout} user={currentUser} />,
+    },
+    '/riwayat': {
+      title: 'Riwayat Bimbingan',
+      component: <Riwayat onNavigate={go} onLogout={handleLogout} user={currentUser} />,
+    },
+    '/dashboard-mahasiswa': {
+      title: 'Dashboard Mahasiswa',
+      component: <DashboardMahasiswa onNavigate={go} onLogout={handleLogout} user={currentUser} />,
+    },
+    '/ambil-antrean': {
+      title: 'Ambil Nomor Antrean',
+      component: <AmbilAntrean onNavigate={go} onLogout={handleLogout} user={currentUser} />,
+    },
+    '/berkas-revisi': {
+      title: 'Berkas & Catatan Revisi',
+      component: <BerkasRevisi onNavigate={go} onLogout={handleLogout} user={currentUser} />,
+    },
+    '/notifikasi': {
+      title: 'Pusat Notifikasi',
+      component: <Notifikasi onNavigate={go} onLogout={handleLogout} user={currentUser} />,
+    },
+    '/dashboard-admin': {
+      title: 'Dashboard Admin',
+      component: <DashboardAdmin onNavigate={go} onLogout={handleLogout} user={currentUser} />,
+    },
+    '/profil': {
+      title: 'Profil Pengguna',
+      component: <Profil onNavigate={go} onLogout={handleLogout} user={currentUser} />,
+    },
+  };
 
-  // Halaman Kelola Jadwal
-  if (path === "/kelola-jadwal") {
-    return <KelolaJadwal onNavigate={go} onLogout={handleLogout} user={currentUser} />;
-  }
-
-  // Halaman Kelola Antrean
-  if (path === "/kelola-antrean") {
-    return <KelolaAntrean onNavigate={go} onLogout={handleLogout} user={currentUser} />;
-  }
-
-  // Halaman Riwayat
-  if (path === "/riwayat") {
-    return <Riwayat onNavigate={go} onLogout={handleLogout} user={currentUser} />;
-  }
-
-  // Halaman Dashboard Mahasiswa
-  if (path === "/dashboard-mahasiswa") {
-    return <DashboardMahasiswa onNavigate={go} onLogout={handleLogout} user={currentUser} />;
-  }
-
-  // Halaman Ambil Nomor Antrean Mahasiswa
-  if (path === "/ambil-antrean") {
-    return <AmbilAntrean onNavigate={go} onLogout={handleLogout} user={currentUser} />;
-  }
-
-  // Halaman Berkas Revisi & Catatan Bimbingan Mahasiswa
-  if (path === "/berkas-revisi") {
-    return <BerkasRevisi onNavigate={go} onLogout={handleLogout} user={currentUser} />;
-  }
-
-  // Halaman Pusat Notifikasi In-App
-  if (path === "/notifikasi") {
-    return <Notifikasi onNavigate={go} onLogout={handleLogout} user={currentUser} />;
-  }
-
-  // Halaman Dashboard Admin
-  if (path === "/dashboard-admin") {
-    return <DashboardAdmin onNavigate={go} onLogout={handleLogout} user={currentUser} />;
+  if (authenticatedPages[path]) {
+    const page = authenticatedPages[path];
+    return (
+      <AppLayout
+        currentPath={path}
+        pageTitle={page.title}
+        user={currentUser}
+        onNavigate={go}
+        onLogout={handleLogout}
+      >
+        {page.component}
+      </AppLayout>
+    );
   }
 
   const formPath = Object.hasOwn(forms, path) ? path : '/login';

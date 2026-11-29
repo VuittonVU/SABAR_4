@@ -206,119 +206,15 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
   };
 
   return (
-    <div style={{
-      display: 'flex',
-      minHeight: '100vh',
-      backgroundColor: '#f4f7f7',
-      fontFamily: 'system-ui, -apple-system, sans-serif'
-    }}>
-      {/* Sidebar Admin */}
-      <aside style={{
-        width: '260px',
-        backgroundColor: '#1b382b',
-        color: '#ffffff',
-        display: 'flex',
-        flexDirection: 'column',
-        padding: '32px 20px',
-        boxSizing: 'border-box'
-      }}>
-        <div style={{ fontSize: '28px', fontWeight: '800', color: '#c4f036', marginBottom: '4px' }}>
-          Sabar
-        </div>
-        <div style={{
-          fontSize: '12px',
-          fontWeight: '700',
-          letterSpacing: '1px',
-          color: '#a3b899',
-          marginBottom: '36px'
-        }}>
-          ADMINISTRATOR
-        </div>
-
-        <nav style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
-          <button
-            type="button"
-            onClick={() => setTabAktif('pengguna')}
-            style={{
-              textAlign: 'left',
-              padding: '12px 16px',
-              borderRadius: '8px',
-              backgroundColor: tabAktif === 'pengguna' ? 'rgba(255, 255, 255, 0.15)' : 'transparent',
-              color: '#ffffff',
-              border: 'none',
-              fontWeight: tabAktif === 'pengguna' ? '700' : '500',
-              cursor: 'pointer',
-              fontSize: '15px'
-            }}
-          >
-            👥 Kelola Pengguna
-          </button>
-          <button
-            type="button"
-            onClick={() => setTabAktif('referensi')}
-            style={{
-              textAlign: 'left',
-              padding: '12px 16px',
-              borderRadius: '8px',
-              backgroundColor: tabAktif === 'referensi' ? 'rgba(255, 255, 255, 0.15)' : 'transparent',
-              color: '#ffffff',
-              border: 'none',
-              fontWeight: tabAktif === 'referensi' ? '700' : '500',
-              cursor: 'pointer',
-              fontSize: '15px'
-            }}
-          >
-            🗂️ Data Referensi
-          </button>
-          <button
-            type="button"
-            onClick={() => setTabAktif('audit')}
-            style={{
-              textAlign: 'left',
-              padding: '12px 16px',
-              borderRadius: '8px',
-              backgroundColor: tabAktif === 'audit' ? 'rgba(255, 255, 255, 0.15)' : 'transparent',
-              color: '#ffffff',
-              border: 'none',
-              fontWeight: tabAktif === 'audit' ? '700' : '500',
-              cursor: 'pointer',
-              fontSize: '15px'
-            }}
-          >
-            🛡️ Audit Log
-          </button>
-        </nav>
-
-        <button
-          type="button"
-          onClick={onLogout}
-          style={{
-            marginTop: 'auto',
-            textAlign: 'left',
-            padding: '12px 16px',
-            borderRadius: '8px',
-            backgroundColor: 'transparent',
-            color: '#ffb4ab',
-            border: '1px solid rgba(255, 180, 171, 0.3)',
-            fontWeight: '600',
-            cursor: 'pointer',
-            fontSize: '14px'
-          }}
-        >
-          Keluar
-        </button>
-      </aside>
-
-      {/* Main Content */}
-      <main style={{ flex: 1, padding: '40px 48px', boxSizing: 'border-box' }}>
-        <header style={{ marginBottom: '24px' }}>
-          <h1 style={{ margin: '0 0 6px 0', fontSize: '30px', color: '#153b36', fontWeight: '800' }}>
-            Halaman Administrasi SABAR
-          </h1>
-          <p style={{ margin: 0, color: '#55635e', fontSize: '15px' }}>
-            Panel kontrol terpadu untuk Akun Pengguna, Master Data Referensi, dan Pengawasan Audit Log.
-          </p>
-        </header>
+    <main style={{ flex: 1, padding: '40px 48px', boxSizing: 'border-box' }}>
+      <header style={{ marginBottom: '24px' }}>
+        <h1 style={{ margin: '0 0 6px 0', fontSize: '30px', color: '#153b36', fontWeight: '800' }}>
+          Halaman Administrasi SABAR
+        </h1>
+        <p style={{ margin: 0, color: '#55635e', fontSize: '15px' }}>
+          Panel kontrol terpadu untuk Akun Pengguna, Master Data Referensi, dan Pengawasan Audit Log.
+        </p>
+      </header>
 
         {/* Tab Navigation Buttons */}
         <div style={{ display: 'flex', gap: '10px', marginBottom: '24px', borderBottom: '1px solid #dce6e3', paddingBottom: '12px' }}>
@@ -742,8 +638,7 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
             </div>
           </div>
         )}
-      </main>
-    </div>
+    </main>
   );
 }
 
