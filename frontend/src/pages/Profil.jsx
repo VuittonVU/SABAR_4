@@ -1,10 +1,31 @@
-
+import React, { useEffect, useState } from "react";
 
 export const Profil = ({ onNavigate, onLogout, user }) => {
-  const role = (user?.role || "Mahasiswa").toLowerCase();
-  const nama = user?.nama || (role === "dosen" ? "Dosen Pembimbing" : role === "admin" ? "Administrator" : "Mahasiswa");
-  const identitas = user?.username || user?.nim || "-";
-  const email = user?.email_npm || user?.email || "-";
+  const [profilLive, setProfilLive] = useState(user);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    fetch("/api/auth/me", {
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.success && json?.data) {
+          setProfilLive(json.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const dataUser = profilLive || user;
+  const role = (dataUser?.role || "Mahasiswa").toLowerCase();
+  const nama = dataUser?.nama || (role === "dosen" ? "Dosen Pembimbing" : role === "admin" ? "Administrator" : "Mahasiswa");
+  const identitas = dataUser?.username || dataUser?.nim || "-";
+  const email = dataUser?.email_npm || dataUser?.email || "-";
   const labelIdentitas = role === "mahasiswa" ? "Nomor Induk Mahasiswa (NIM)" : role === "dosen" ? "Nomor Induk Pegawai (NIP)" : "Username";
 
   function getInitials(name) {
@@ -102,7 +123,7 @@ export const Profil = ({ onNavigate, onLogout, user }) => {
                     {role.toUpperCase()}
                   </span>
                   <span style={{ fontSize: "14px", color: "#6b7d76", fontWeight: "500" }}>
-                    ID #{user?.id_pengguna || "-"}
+                    ID #{dataUser?.id_pengguna || "-"}
                   </span>
                 </div>
               </div>
@@ -158,6 +179,28 @@ export const Profil = ({ onNavigate, onLogout, user }) => {
                     : "Mahasiswa Bimbingan"}
                 </div>
               </div>
+
+              {role === "mahasiswa" && (
+                <>
+                  <div style={{ padding: "16px", backgroundColor: "#fbfdfc", borderRadius: "10px", border: "1px solid #edf2ef" }}>
+                    <div style={{ fontSize: "12px", fontWeight: "700", color: "#6b7d76", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>
+                      Dosen Pembimbing 1
+                    </div>
+                    <div style={{ fontSize: "16px", fontWeight: "700", color: dataUser?.pembimbing_1 ? "#153b36" : "#94a3b8" }}>
+                      {dataUser?.pembimbing_1?.nama || "Belum ditetapkan"}
+                    </div>
+                  </div>
+
+                  <div style={{ padding: "16px", backgroundColor: "#fbfdfc", borderRadius: "10px", border: "1px solid #edf2ef" }}>
+                    <div style={{ fontSize: "12px", fontWeight: "700", color: "#6b7d76", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>
+                      Dosen Pembimbing 2
+                    </div>
+                    <div style={{ fontSize: "16px", fontWeight: "700", color: dataUser?.pembimbing_2 ? "#153b36" : "#94a3b8" }}>
+                      {dataUser?.pembimbing_2?.nama || "Belum ditetapkan"}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Aksi Cepat */}

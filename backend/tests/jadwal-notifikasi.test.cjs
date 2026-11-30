@@ -35,8 +35,7 @@ test('Jadwal, antrean, dan notifikasi melalui API dengan PostgreSQL terisolasi',
             '20261122_jadwal_notifikasi.sql',
             '20261123_antrean_status.sql',
             '20261128_admin_audit.sql',
-            '20261129_berkas_revisi_storage.sql',
-            '20261130_completion.sql',
+            '20261130_dosen_pembimbing.sql',
         ]) {
             const migration = fs.readFileSync(path.join(__dirname, '../migrations', migrationName), 'utf8');
             await pool.query(migration);
@@ -316,6 +315,95 @@ test('Jadwal, antrean, dan notifikasi melalui API dengan PostgreSQL terisolasi',
         assert.ok(audited.rows.every((row) =>
             row.aksi && row.nama_tabel && row.waktu && row.ip_address && row.status === 'berhasil'));
         assert.ok(!JSON.stringify(audited.rows).includes('KataSandi'));
+
+        // Uji penetapan 2 dosen pembimbing statis oleh admin, filter jadwal aktif, dan larangan ambil antrean dosen lain
+        const createdDosen3 = await call('POST', '/api/admin-audit/pengguna', 'admin', {
+            id_role: 1,
+            username: 'dosen3',
+            password: 'KataSandiAman123!',
+            nama: 'Dosen 3',
+            email_npm: 'dosen3@example.test',
+        });
+        assert.equal(createdDosen3.status, 201);
+        const idDosen3 = createdDosen3.data.id_pengguna;
+        const tokenDosen3 = jwt.sign({ sub: String(idDosen3), role: 'Dosen' }, config.jwt.secret, { expiresIn: '1h' });
+        tokens.d3 = tokenDosen3;
+
+        const jadwalDosen3 = await call('POST', '/api/jadwal', 'd3', {
+            ...data, tanggal: '2026-12-10',
+        });
+        assert.equal(jadwalDosen3.status, 201);
+        const jadwalDosen2Baru = await call('POST', '/api/jadwal', 'd2', {
+            ...data, tanggal: '2026-12-11',
+        });
+        assert.equal(jadwalDosen2Baru.status, 201);
+
+        // Mahasiswa tanpa pembimbing (createdUserId) tidak boleh melihat jadwal maupun mengambil antrean
+        tokens.mBaru = createdUserToken;
+        const jadwalKosongAktif = await call('GET', '/api/jadwal/aktif', 'mBaru');
+        assert.equal(jadwalKosongAktif.status, 200);
+        assert.equal(jadwalKosongAktif.data.length, 0);
+        const jadwalKosongTersedia = await call('GET', '/api/antrean/jadwal-tersedia', 'mBaru');
+        assert.equal(jadwalKosongTersedia.status, 200);
+        assert.equal(jadwalKosongTersedia.data.length, 0);
+        assert.equal((await call('POST', '/api/antrean/ambil', 'mBaru', {
+            id_jadwal: jadwalDosen3.data.id_jadwal,
+        })).status, 403);
+
+        // Validasi penetapan pembimbing oleh admin: tolak pembimbing sama, bukan dosen, atau target bukan mahasiswa
+        assert.equal((await call('PATCH', '/api/admin-audit/pengguna/' + createdUserId + '/pembimbing', 'admin', {
+            id_pembimbing_1: 1,
+            id_pembimbing_2: 1,
+        })).status, 400);
+        assert.equal((await call('PATCH', '/api/admin-audit/pengguna/' + createdUserId + '/pembimbing', 'admin', {
+            id_pembimbing_1: 3,
+            id_pembimbing_2: null,
+        })).status, 400);
+        assert.equal((await call('PATCH', '/api/admin-audit/pengguna/1/pembimbing', 'admin', {
+            id_pembimbing_1: 2,
+            id_pembimbing_2: null,
+        })).status, 400);
+
+        // Admin menetapkan 2 dosen pembimbing (Dosen 1 & Dosen 2) untuk createdUserId
+        const setPembimbing = await call('PATCH', '/api/admin-audit/pengguna/' + createdUserId + '/pembimbing', 'admin', {
+            id_pembimbing_1: 1,
+            id_pembimbing_2: 2,
+        });
+        assert.equal(setPembimbing.status, 200);
+        assert.equal(String(setPembimbing.data.id_pembimbing_1), '1');
+        assert.equal(String(setPembimbing.data.id_pembimbing_2), '2');
+
+        // Mahasiswa melihat daftar 2 dosen pembimbingnya
+        const infoPembimbing = await call('GET', '/api/antrean/pembimbing', 'mBaru');
+        assert.equal(infoPembimbing.status, 200);
+        assert.equal(infoPembimbing.data.daftar.length, 2);
+        assert.equal(String(infoPembimbing.data.pembimbing_1.id_pengguna), '1');
+        assert.equal(String(infoPembimbing.data.pembimbing_2.id_pengguna), '2');
+
+        // Mahasiswa HANYA melihat jadwal dari Dosen 1 dan Dosen 2 (tidak melihat jadwal Dosen 3)
+        const jadwalFilteredAktif = await call('GET', '/api/jadwal/aktif', 'mBaru');
+        assert.equal(jadwalFilteredAktif.status, 200);
+        assert.ok(jadwalFilteredAktif.data.length >= 2);
+        assert.ok(jadwalFilteredAktif.data.every((j) => ['1', '2'].includes(String(j.id_dosen))));
+        assert.ok(!jadwalFilteredAktif.data.some((j) => String(j.id_dosen) === String(idDosen3)));
+
+        const jadwalFilteredTersedia = await call('GET', '/api/antrean/jadwal-tersedia', 'mBaru');
+        assert.equal(jadwalFilteredTersedia.status, 200);
+        assert.ok(jadwalFilteredTersedia.data.every((j) => ['1', '2'].includes(String(j.id_dosen))));
+        assert.ok(!jadwalFilteredTersedia.data.some((j) => String(j.id_dosen) === String(idDosen3)));
+
+        // Mahasiswa DITOLAK (403) saat mencoba mengambil antrean pada jadwal Dosen 3 (bukan pembimbingnya)
+        const ambilDitolak = await call('POST', '/api/antrean/ambil', 'mBaru', {
+            id_jadwal: jadwalDosen3.data.id_jadwal,
+        });
+        assert.equal(ambilDitolak.status, 403);
+
+        // Mahasiswa BERHASIL (201) mengambil antrean pada jadwal Dosen 2 (salah satu pembimbingnya)
+        const ambilBerhasil = await call('POST', '/api/antrean/ambil', 'mBaru', {
+            id_jadwal: jadwalDosen2Baru.data.id_jadwal,
+        });
+        assert.equal(ambilBerhasil.status, 201);
+        assert.equal(String(ambilBerhasil.data.jadwal.id_dosen), '2');
     } finally {
         if (server) await new Promise((resolve) => server.close(resolve));
         if (pool) await pool.end();

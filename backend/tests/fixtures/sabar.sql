@@ -138,6 +138,7 @@ CREATE TABLE berkas_revisi (
     ukuran_file BIGINT,
     status_revisi VARCHAR(150) NOT NULL,
     storage_path VARCHAR(500),
+    versi INTEGER NOT NULL DEFAULT 1,
     waktu_upload TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_berkas_antrian

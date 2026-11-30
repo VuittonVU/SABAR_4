@@ -16,6 +16,12 @@ router.post(
     AuthController.register
 );
 
+router.get(
+    '/me',
+    autentikasi,
+    AuthController.me
+);
+
 router.post(
     '/logout',
     (req, res, next) => {

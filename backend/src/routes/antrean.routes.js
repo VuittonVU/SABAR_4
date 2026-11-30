@@ -8,6 +8,7 @@ router.use(autentikasi);
 router.get('/aktif', otorisasi('Mahasiswa'), controller.antreanAktif);
 router.get('/riwayat-saya', otorisasi('Mahasiswa'), controller.riwayatMahasiswa);
 router.get('/jadwal-tersedia', otorisasi('Mahasiswa'), controller.jadwalTersedia);
+router.get('/pembimbing', otorisasi('Mahasiswa'), controller.pembimbing);
 router.post('/ambil', otorisasi('Mahasiswa'), controller.ambilNomorAntrean);
 router.post('/', otorisasi('Mahasiswa'), controller.ambilNomorAntrean);
 router.patch('/:idAntrian/batal', otorisasi('Mahasiswa'), controller.validasiId, controller.batalAntrean);

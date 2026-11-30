@@ -5,10 +5,10 @@
   "main": "index.js",
   "scripts": {
     "dev": "nodemon ./src/index.js",
-    "start": "node src/index.js",
-    "migrate": "node scripts/migrate-jadwal-notifikasi.cjs",
-    "test:completion": "node --test tests/completion.test.cjs",
-    "test": "node --test tests/completion.test.cjs tests/jadwal-notifikasi.test.cjs"
+    "test:tc": "node --test ./tests/functional-integration-tc.test.cjs",
+    "test:pembimbing": "node --test ./tests/dosen-pembimbing.test.cjs",
+    "test:berkas": "node --test ./tests/berkas-revisi.test.cjs",
+    "test": "node --test ./tests/functional-integration-tc.test.cjs ./tests/dosen-pembimbing.test.cjs ./tests/berkas-revisi.test.cjs"
   },
   "keywords": [],
   "author": "",

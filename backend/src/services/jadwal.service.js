@@ -69,7 +69,47 @@ async function daftar(idDosen) {
     return rows;
 }
 
-async function daftarAktif(idMahasiswa = null) {
+async function daftarAktif(idPengguna = null, peran = 'Mahasiswa') {
+    if (peran === 'Mahasiswa') {
+        if (!idPengguna) return [];
+
+        const { rows } = await query(`
+            SELECT j.id_jadwal, j.id_dosen,
+                   to_char(j.tanggal, 'YYYY-MM-DD') AS tanggal,
+                   to_char(j.jam_mulai, 'HH24:MI') AS jam_mulai,
+                   to_char(j.jam_selesai, 'HH24:MI') AS jam_selesai,
+                   j.ruang, j.kuota_mhs, j.durasi_menit, j.status_jadwal,
+                   p.nama AS nama_dosen,
+                   CASE
+                       WHEN j.id_dosen = m.id_pembimbing_1 THEN 1
+                       WHEN j.id_dosen = m.id_pembimbing_2 THEN 2
+                       ELSE NULL
+                   END AS urutan_pembimbing,
+                   COUNT(a.id_antrian)::int AS total_terdaftar,
+                   COUNT(a.id_antrian)::int AS peserta,
+                   GREATEST(0, j.kuota_mhs - COUNT(a.id_antrian)::int)::int AS sisa_kuota,
+                   BOOL_OR(a.id_mahasiswa = $1) AS sudah_terdaftar
+            FROM jadwal_bimbingan j
+            JOIN pengguna m ON m.id_pengguna = $1
+            JOIN pengguna p ON p.id_pengguna = j.id_dosen
+            LEFT JOIN antrian a ON a.id_jadwal = j.id_jadwal AND a.status_antrian NOT IN ('Dibatalkan')
+            WHERE LOWER(j.status_jadwal) = 'aktif'
+              AND (j.id_dosen = m.id_pembimbing_1 OR j.id_dosen = m.id_pembimbing_2)
+            GROUP BY j.id_jadwal, p.nama, m.id_pembimbing_1, m.id_pembimbing_2
+            ORDER BY j.tanggal ASC, j.jam_mulai ASC
+        `, [idPengguna]);
+
+        return rows.map((j) => ({
+            ...j,
+            urutan_pembimbing: j.urutan_pembimbing ? Number(j.urutan_pembimbing) : null,
+            total_terdaftar: Number(j.total_terdaftar),
+            peserta: Number(j.peserta),
+            sisa_kuota: Number(j.sisa_kuota),
+            is_penuh: Number(j.total_terdaftar) >= j.kuota_mhs,
+            sudah_terdaftar: Boolean(j.sudah_terdaftar),
+        }));
+    }
+
     const { rows } = await query(`
         SELECT j.id_jadwal, j.id_dosen,
                to_char(j.tanggal, 'YYYY-MM-DD') AS tanggal,
@@ -87,10 +127,11 @@ async function daftarAktif(idMahasiswa = null) {
         WHERE LOWER(j.status_jadwal) = 'aktif'
         GROUP BY j.id_jadwal, p.nama
         ORDER BY j.tanggal ASC, j.jam_mulai ASC
-    `, [idMahasiswa]);
+    `, [idPengguna]);
 
     return rows.map((j) => ({
         ...j,
+        urutan_pembimbing: null,
         total_terdaftar: Number(j.total_terdaftar),
         peserta: Number(j.peserta),
         sisa_kuota: Number(j.sisa_kuota),

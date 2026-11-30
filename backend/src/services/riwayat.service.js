@@ -72,7 +72,7 @@ async function ambilRiwayat(idPengguna, peran) {
     // Ambil berkas revisi
     const { rows: berkasRows } = await query(`
         SELECT b.id_berkas, b.id_antrian, b.id_pengunggah, b.nama_file, b.tipe_berkas,
-               b.ukuran_file, b.status_revisi, b.versi, b.storage_path,
+               b.ukuran_file, b.status_revisi, b.storage_path, b.versi,
                to_char(b.waktu_upload, 'YYYY-MM-DD HH24:MI:SS') AS waktu_upload,
                p.nama AS nama_pengunggah,
                r.nama AS peran_pengunggah
@@ -80,7 +80,7 @@ async function ambilRiwayat(idPengguna, peran) {
         JOIN pengguna p ON p.id_pengguna = b.id_pengunggah
         LEFT JOIN data_referensi r ON r.id_referensi = p.id_role
         WHERE b.id_antrian = ANY($1::bigint[])
-        ORDER BY b.waktu_upload DESC, b.id_berkas DESC
+        ORDER BY b.versi DESC, b.id_berkas DESC
     `, [idAntrianList]);
 
     // Kelompokkan data agregasi berdasarkan id_antrian

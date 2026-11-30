@@ -216,7 +216,8 @@ export const KelolaAntrean = () => {
         setTampilan('reschedule-success');
       }
     } catch (err) {
-      showMessage(err.message || 'Terjadi kesalahan saat memperbarui status.');
+      setPesanError(err.message || 'Terjadi kesalahan saat memperbarui status antrean.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSubmitting(false);
     }

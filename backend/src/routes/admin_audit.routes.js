@@ -12,6 +12,12 @@ router.patch(
     controller.validasiPengguna(false),
     controller.ubahPengguna,
 );
+router.patch(
+    '/pengguna/:idPengguna/pembimbing',
+    controller.validasiId('idPengguna'),
+    controller.validasiPembimbing,
+    controller.aturPembimbing,
+);
 router.patch('/pengguna/:idPengguna/aktifkan', controller.validasiId('idPengguna'), controller.aktifkanPengguna);
 router.patch('/pengguna/:idPengguna/nonaktifkan', controller.validasiId('idPengguna'), controller.nonaktifkanPengguna);
 

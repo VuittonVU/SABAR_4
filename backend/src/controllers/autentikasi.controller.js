@@ -29,8 +29,18 @@ const logout = async (req, res, next) => {
     }
 };
 
+const me = async (req, res, next) => {
+    try {
+        const result = await AuthService.profilPenggunaService(res.locals.idPengguna);
+        return sendSuccess(res, 'Profil pengguna berhasil diambil.', result, 200);
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     login,
     register,
     logout,
+    me,
 };
