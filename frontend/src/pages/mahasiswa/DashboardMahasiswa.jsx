@@ -16,17 +16,40 @@ import {
   FileCheck,
   Radio,
   Loader2,
+  UserCheck,
+  UserX,
 } from 'lucide-react';
 import { STATUS_BADGE_STYLES } from '../../constants/index.js';
 
 export function DashboardMahasiswa({ user, onNavigate }) {
   const [antreanAktif, setAntreanAktif] = useState(null);
   const [notifikasiTerbaru, setNotifikasiTerbaru] = useState([]);
+  const [pembimbing, setPembimbing] = useState({ pembimbing_1: null, pembimbing_2: null, daftar: [] });
+  const [pembimbingLoaded, setPembimbingLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [batalLoading, setBatalLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const token = localStorage.getItem('token');
+
+  async function fetchPembimbing() {
+    try {
+      const res = await fetch('/api/antrean/pembimbing', {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const json = await res.json();
+      if (res.ok && json.success && json.data) {
+        setPembimbing(json.data);
+      }
+    } catch {
+      // Abaikan jika gagal
+    } finally {
+      setPembimbingLoaded(true);
+    }
+  }
 
   async function fetchNotifikasi() {
     try {
@@ -71,6 +94,7 @@ export function DashboardMahasiswa({ user, onNavigate }) {
   useEffect(() => {
     fetchAntreanAktif();
     fetchNotifikasi();
+    fetchPembimbing();
   }, []);
 
   async function handleTandaiDibaca(idNotifikasi) {
@@ -352,6 +376,67 @@ export function DashboardMahasiswa({ user, onNavigate }) {
           </div>
         )}
       </section>
+
+      {/* Section Dosen Pembimbing */}
+      {pembimbingLoaded && (
+        <section className="mb-8">
+          <div className="flex items-center gap-2 mb-3">
+            <UserCheck className="w-5 h-5 text-[#153b36]" />
+            <h2 className="text-lg sm:text-xl font-bold text-[#153b36]">
+              Dosen Pembimbing Anda
+            </h2>
+          </div>
+
+          {pembimbing.daftar.length === 0 ? (
+            <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-3 shadow-2xs">
+              <UserX className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <span className="text-sm font-bold block">Belum Ada Dosen Pembimbing</span>
+                <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
+                  Admin belum menetapkan 2 dosen pembimbing untuk akun Anda. Jadwal bimbingan akan muncul setelah penetapan selesai.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {[
+                { label: 'Dosen Pembimbing 1', data: pembimbing.pembimbing_1 },
+                { label: 'Dosen Pembimbing 2', data: pembimbing.pembimbing_2 },
+              ].map((slot) => (
+                <div
+                  key={slot.label}
+                  className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex items-center gap-3.5"
+                >
+                  <div
+                    className={`p-2.5 rounded-xl flex-shrink-0 ${
+                      slot.data ? 'bg-emerald-50 text-[#153b36]' : 'bg-slate-100 text-slate-400'
+                    }`}
+                  >
+                    <User className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                      {slot.label}
+                    </span>
+                    <span
+                      className={`text-sm font-bold block truncate mt-0.5 ${
+                        slot.data ? 'text-slate-800' : 'text-slate-400 italic font-medium'
+                      }`}
+                    >
+                      {slot.data ? slot.data.nama : 'Belum ditetapkan oleh Admin'}
+                    </span>
+                    {slot.data?.email_npm && (
+                      <span className="text-xs text-slate-500 block truncate">
+                        {slot.data.email_npm}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Section Widget Notifikasi Terbaru */}
       <section className="mb-8">

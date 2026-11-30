@@ -76,6 +76,15 @@ async function jadwalTersedia(req, res, next) {
     }
 }
 
+async function pembimbing(req, res, next) {
+    try {
+        const data = await antreanService.pembimbingMahasiswa(res.locals.idPengguna);
+        return sendSuccess(res, 'Daftar dosen pembimbing berhasil diambil.', data);
+    } catch (err) {
+        next(err);
+    }
+}
+
 async function batalAntrean(req, res, next) {
     try {
         const data = await antreanService.batalAntreanMahasiswa(res.locals.idPengguna, req.params.idAntrian);
@@ -114,5 +123,6 @@ module.exports = {
     ambilNomorAntrean,
     antreanAktif,
     jadwalTersedia,
+    pembimbing,
     batalAntrean,
 };

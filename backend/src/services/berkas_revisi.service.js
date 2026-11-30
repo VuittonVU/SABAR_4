@@ -10,7 +10,7 @@ const { hapusBerkasFisik, privateStorageDir } = require('../utils/storage');
 /**
  * Validasi otorisasi antrean untuk mahasiswa atau dosen
  */
-async function ambilValidasiAntrean(client, idAntrian, idPengguna, peran) {
+async function ambilValidasiAntrean(client, idAntrian, idPengguna, peran, lock = false) {
     const { rows } = await client.query(`
         SELECT a.id_antrian, a.id_mahasiswa, a.nomor_antrian, a.status_antrian,
                j.id_jadwal, j.id_dosen,
@@ -21,6 +21,7 @@ async function ambilValidasiAntrean(client, idAntrian, idPengguna, peran) {
         JOIN pengguna p_mhs ON p_mhs.id_pengguna = a.id_mahasiswa
         JOIN pengguna p_dosen ON p_dosen.id_pengguna = j.id_dosen
         WHERE a.id_antrian = $1
+        ${lock ? 'FOR UPDATE OF a' : ''}
     `, [idAntrian]);
 
     if (!rows.length) {
@@ -65,17 +66,17 @@ async function unggahBerkas({ idPengguna, peran, idAntrian, file, statusRevisi =
 
     try {
         return await transaction(async (client) => {
-            // Validasi antrean dan hak akses pengguna
-            const antrean = await ambilValidasiAntrean(client, idAntrian, idPengguna, peran);
+            // Validasi antrean dan kunci baris antrian agar nomor versi (id_antrian, versi) selalu unik
+            const antrean = await ambilValidasiAntrean(client, idAntrian, idPengguna, peran, true);
 
-            // Hitung nomor versi revisi berikutnya
+            // Hitung nomor versi revisi berikutnya menggunakan MAX(versi) agar aman setelah hapus berkas
             const { rows: hitungVersi } = await client.query(`
-                SELECT COUNT(*)::int AS total_berkas
+                SELECT COALESCE(MAX(versi), 0)::int AS versi_terakhir
                 FROM berkas_revisi
                 WHERE id_antrian = $1
             `, [idAntrian]);
 
-            const versiKe = (hitungVersi[0]?.total_berkas || 0) + 1;
+            const versiKe = (hitungVersi[0]?.versi_terakhir || 0) + 1;
             const statusLabel = statusRevisi && typeof statusRevisi === 'string'
                 ? statusRevisi.trim().slice(0, 150)
                 : `Revisi v${versiKe}`;
@@ -90,10 +91,11 @@ async function unggahBerkas({ idPengguna, peran, idAntrian, file, statusRevisi =
                     ukuran_file,
                     status_revisi,
                     storage_path,
+                    versi,
                     waktu_upload
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
                 RETURNING id_berkas, id_antrian, id_pengunggah, nama_file, tipe_berkas,
-                          ukuran_file, status_revisi, storage_path,
+                          ukuran_file, status_revisi, storage_path, versi,
                           to_char(waktu_upload, 'YYYY-MM-DD HH24:MI:SS') AS waktu_upload
             `, [
                 idAntrian,
@@ -103,6 +105,7 @@ async function unggahBerkas({ idPengguna, peran, idAntrian, file, statusRevisi =
                 file.size,
                 statusLabel,
                 file.filename,
+                versiKe,
             ]);
 
             const berkas = berkasRows[0];
@@ -118,7 +121,8 @@ async function unggahBerkas({ idPengguna, peran, idAntrian, file, statusRevisi =
 
             return {
                 ...berkas,
-                versi: `v${versiKe}`,
+                versi_angka: berkas.versi,
+                versi: `v${berkas.versi}`,
             };
         });
     } catch (err) {
@@ -201,7 +205,7 @@ async function daftarBerkasAntrean({ idPengguna, peran, idAntrian }) {
 
     const { rows } = await query(`
         SELECT b.id_berkas, b.id_antrian, b.id_pengunggah, b.nama_file, b.tipe_berkas,
-               b.ukuran_file, b.status_revisi,
+               b.ukuran_file, b.status_revisi, b.versi,
                to_char(b.waktu_upload, 'YYYY-MM-DD HH24:MI:SS') AS waktu_upload,
                p.nama AS nama_pengunggah,
                r.nama AS peran_pengunggah
@@ -209,12 +213,13 @@ async function daftarBerkasAntrean({ idPengguna, peran, idAntrian }) {
         JOIN pengguna p ON p.id_pengguna = b.id_pengunggah
         LEFT JOIN data_referensi r ON r.id_referensi = p.id_role
         WHERE b.id_antrian = $1
-        ORDER BY b.waktu_upload ASC, b.id_berkas ASC
+        ORDER BY b.versi ASC, b.id_berkas ASC
     `, [idAntrian]);
 
     return rows.map((b, idx) => ({
         ...b,
-        versi: `v${idx + 1}`,
+        versi_angka: b.versi ?? (idx + 1),
+        versi: `v${b.versi ?? (idx + 1)}`,
     }));
 }
 

@@ -235,7 +235,8 @@ export const KelolaAntrean = ({ onNavigate, user }) => {
         setTampilan('reschedule-success');
       }
     } catch (err) {
-      alert(err.message || 'Terjadi kesalahan saat memperbarui status.');
+      setPesanError(err.message || 'Terjadi kesalahan saat memperbarui status antrean.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSubmitting(false);
     }

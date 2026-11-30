@@ -92,7 +92,8 @@ async function ubahStatus(idDosen, idAntrian, input) {
             }
             jadwalBaru = await jadwalTujuan(client, idDosen, idJadwalBaru);
             const { rows } = await client.query(`
-                SELECT COUNT(*)::int AS jumlah, COALESCE(MAX(nomor_antrian), 0)::int AS nomor_terakhir
+                SELECT COUNT(*) FILTER (WHERE status_antrian NOT IN ('Dibatalkan'))::int AS jumlah,
+                       COALESCE(MAX(nomor_antrian), 0)::int AS nomor_terakhir
                 FROM antrian WHERE id_jadwal = $1
             `, [idJadwalBaru]);
             if (rows[0].jumlah >= jadwalBaru.kuota_mhs) {
@@ -102,10 +103,16 @@ async function ubahStatus(idDosen, idAntrian, input) {
         }
 
         const { rows: antreanRows } = await client.query(`
-            UPDATE antrian SET status_antrian = $3, id_jadwal = $4,
-                nomor_antrian = $5, versi = versi + 1
+            UPDATE antrian SET status_antrian = $3::varchar, id_jadwal = $4,
+                nomor_antrian = $5,
+                waktu_dilayani = CASE
+                    WHEN $3::varchar = 'Dipanggil' AND waktu_dilayani IS NULL THEN CURRENT_TIMESTAMP
+                    ELSE waktu_dilayani
+                END,
+                versi = versi + 1
             WHERE id_antrian = $1 AND versi = $2
-            RETURNING id_antrian, id_jadwal, id_mahasiswa, nomor_antrian, status_antrian, versi
+            RETURNING id_antrian, id_jadwal, id_mahasiswa, nomor_antrian, status_antrian,
+                      to_char(waktu_dilayani, 'YYYY-MM-DD HH24:MI:SS') AS waktu_dilayani, versi
         `, [idAntrian, versi, statusBaru, jadwalBaru.id_jadwal, nomorAntrian]);
         if (!antreanRows.length) {
             throw ApiError.conflict('Data antrean sudah berubah. Muat ulang sebelum mencoba kembali.');
@@ -280,6 +287,30 @@ async function ambilNomorAntrean(idMahasiswa, idJadwal) {
         }
 
         const jadwal = jadwalRows[0];
+
+        // 1b. Validasi bahwa dosen pemilik jadwal adalah salah satu dari 2 dosen pembimbing mahasiswa
+        const { rows: mhsRows } = await client.query(`
+            SELECT id_pembimbing_1, id_pembimbing_2
+            FROM pengguna
+            WHERE id_pengguna = $1
+        `, [idMahasiswa]);
+
+        if (!mhsRows.length) {
+            throw ApiError.notFound('Data mahasiswa tidak ditemukan.');
+        }
+
+        const pembimbingIds = [mhsRows[0].id_pembimbing_1, mhsRows[0].id_pembimbing_2]
+            .filter((id) => id !== null && id !== undefined)
+            .map(String);
+
+        if (!pembimbingIds.length) {
+            throw ApiError.forbidden('Anda belum memiliki dosen pembimbing yang ditetapkan oleh admin.');
+        }
+
+        if (!pembimbingIds.includes(String(jadwal.id_dosen))) {
+            throw ApiError.forbidden('Anda hanya dapat mengambil nomor antrean pada jadwal dosen pembimbing Anda.');
+        }
+
         if (jadwal.status_jadwal.toLowerCase() !== 'aktif') {
             throw ApiError.conflict('Jadwal bimbingan tidak aktif atau sudah ditutup.');
         }
@@ -466,8 +497,13 @@ async function antreanAktifMahasiswa(idMahasiswa) {
 
 /**
  * Daftar jadwal aktif yang tersedia untuk dipilih oleh Mahasiswa saat mengambil antrean.
+ * Hanya menampilkan jadwal dari dosen pembimbing (maksimal 2) yang ditetapkan untuk mahasiswa tersebut.
  */
 async function daftarJadwalTersedia(idMahasiswa = null) {
+    if (!idMahasiswa || !idValid(String(idMahasiswa))) {
+        throw ApiError.badRequest('ID mahasiswa tidak valid.');
+    }
+
     const { rows } = await query(`
         SELECT j.id_jadwal, j.id_dosen,
                to_char(j.tanggal, 'YYYY-MM-DD') AS tanggal,
@@ -475,24 +511,83 @@ async function daftarJadwalTersedia(idMahasiswa = null) {
                to_char(j.jam_selesai, 'HH24:MI') AS jam_selesai,
                j.ruang, j.kuota_mhs, j.durasi_menit, j.status_jadwal,
                p.nama AS nama_dosen,
+               CASE
+                   WHEN j.id_dosen = m.id_pembimbing_1 THEN 1
+                   WHEN j.id_dosen = m.id_pembimbing_2 THEN 2
+                   ELSE NULL
+               END AS urutan_pembimbing,
                COUNT(a.id_antrian)::int AS total_terdaftar,
                BOOL_OR(a.id_mahasiswa = $1) AS sudah_terdaftar
         FROM jadwal_bimbingan j
+        JOIN pengguna m ON m.id_pengguna = $1
         JOIN pengguna p ON p.id_pengguna = j.id_dosen
         LEFT JOIN antrian a ON a.id_jadwal = j.id_jadwal AND a.status_antrian NOT IN ('Dibatalkan')
         WHERE LOWER(j.status_jadwal) = 'aktif'
-        GROUP BY j.id_jadwal, p.nama
+          AND (j.id_dosen = m.id_pembimbing_1 OR j.id_dosen = m.id_pembimbing_2)
+        GROUP BY j.id_jadwal, p.nama, m.id_pembimbing_1, m.id_pembimbing_2
         ORDER BY j.tanggal ASC, j.jam_mulai ASC
     `, [idMahasiswa]);
 
     return rows.map((j) => ({
         ...j,
+        urutan_pembimbing: j.urutan_pembimbing ? Number(j.urutan_pembimbing) : null,
         total_terdaftar: Number(j.total_terdaftar),
         peserta: Number(j.total_terdaftar),
         sisa_kuota: Math.max(0, j.kuota_mhs - Number(j.total_terdaftar)),
         is_penuh: Number(j.total_terdaftar) >= j.kuota_mhs,
         sudah_terdaftar: Boolean(j.sudah_terdaftar),
     }));
+}
+
+/**
+ * Daftar 2 dosen pembimbing yang ditetapkan secara statis untuk mahasiswa.
+ */
+async function pembimbingMahasiswa(idMahasiswa) {
+    if (!idValid(String(idMahasiswa))) {
+        throw ApiError.badRequest('ID mahasiswa tidak valid.');
+    }
+
+    const { rows } = await query(`
+        SELECT m.id_pembimbing_1,
+               p1.nama AS nama_pembimbing_1,
+               p1.username AS username_pembimbing_1,
+               p1.email_npm AS email_pembimbing_1,
+               m.id_pembimbing_2,
+               p2.nama AS nama_pembimbing_2,
+               p2.username AS username_pembimbing_2,
+               p2.email_npm AS email_pembimbing_2
+        FROM pengguna m
+        LEFT JOIN pengguna p1 ON p1.id_pengguna = m.id_pembimbing_1
+        LEFT JOIN pengguna p2 ON p2.id_pengguna = m.id_pembimbing_2
+        WHERE m.id_pengguna = $1
+    `, [idMahasiswa]);
+
+    if (!rows.length) {
+        throw ApiError.notFound('Data mahasiswa tidak ditemukan.');
+    }
+
+    const row = rows[0];
+    const pembimbing1 = row.id_pembimbing_1 ? {
+        urutan: 1,
+        id_pengguna: row.id_pembimbing_1,
+        nama: row.nama_pembimbing_1,
+        username: row.username_pembimbing_1,
+        email_npm: row.email_pembimbing_1,
+    } : null;
+
+    const pembimbing2 = row.id_pembimbing_2 ? {
+        urutan: 2,
+        id_pengguna: row.id_pembimbing_2,
+        nama: row.nama_pembimbing_2,
+        username: row.username_pembimbing_2,
+        email_npm: row.email_pembimbing_2,
+    } : null;
+
+    return {
+        pembimbing_1: pembimbing1,
+        pembimbing_2: pembimbing2,
+        daftar: [pembimbing1, pembimbing2].filter(Boolean),
+    };
 }
 
 /**
@@ -547,5 +642,6 @@ module.exports = {
     ambilNomorAntrean,
     antreanAktifMahasiswa,
     daftarJadwalTersedia,
+    pembimbingMahasiswa,
     batalAntreanMahasiswa,
 };

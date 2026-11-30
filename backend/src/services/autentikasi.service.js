@@ -4,6 +4,17 @@ const config = require("../configs/config");
 const { query } = require("../configs/database");
 const ApiError = require("../utils/apiError");
 
+function formatPembimbing(id, nama, username, emailNpm, urutan) {
+    if (!id) return null;
+    return {
+        urutan,
+        id_pengguna: id,
+        nama,
+        username,
+        email_npm: emailNpm,
+    };
+}
+
 const loginService = async ({ nim, username, password }) => {
     const identitas = String(nim ?? username ?? '').trim();
     const passwordUser = String(password ?? '');
@@ -13,9 +24,13 @@ const loginService = async ({ nim, username, password }) => {
     }
 
     const { rows } = await query(`
-        SELECT p.id_pengguna, p.id_role, p.status_aktif, r.nama AS role, p.username, p.kata_sandi_hash, p.nama, p.email_npm
+        SELECT p.id_pengguna, p.id_role, p.status_aktif, r.nama AS role, p.username, p.kata_sandi_hash, p.nama, p.email_npm,
+               p.id_pembimbing_1, p1.nama AS nama_pembimbing_1, p1.username AS username_pembimbing_1, p1.email_npm AS email_pembimbing_1,
+               p.id_pembimbing_2, p2.nama AS nama_pembimbing_2, p2.username AS username_pembimbing_2, p2.email_npm AS email_pembimbing_2
         FROM pengguna p
         LEFT JOIN data_referensi r ON r.id_referensi = p.id_role
+        LEFT JOIN pengguna p1 ON p1.id_pengguna = p.id_pembimbing_1
+        LEFT JOIN pengguna p2 ON p2.id_pengguna = p.id_pembimbing_2
         WHERE p.username = $1 OR LOWER(p.email_npm) = LOWER($1);
     `, [identitas]);
 
@@ -41,6 +56,13 @@ const loginService = async ({ nim, username, password }) => {
         }
     );
 
+    const pembimbing1 = formatPembimbing(
+        user.id_pembimbing_1, user.nama_pembimbing_1, user.username_pembimbing_1, user.email_pembimbing_1, 1,
+    );
+    const pembimbing2 = formatPembimbing(
+        user.id_pembimbing_2, user.nama_pembimbing_2, user.username_pembimbing_2, user.email_pembimbing_2, 2,
+    );
+
     return {
         token,
         user: {
@@ -50,7 +72,50 @@ const loginService = async ({ nim, username, password }) => {
             username: user.username,
             nama: user.nama,
             email_npm: user.email_npm,
+            id_pembimbing_1: user.id_pembimbing_1,
+            id_pembimbing_2: user.id_pembimbing_2,
+            pembimbing_1: pembimbing1,
+            pembimbing_2: pembimbing2,
         }
+    };
+};
+
+const profilPenggunaService = async (idPengguna) => {
+    const { rows } = await query(`
+        SELECT p.id_pengguna, p.id_role, p.status_aktif, r.nama AS role, p.username, p.nama, p.email_npm,
+               p.id_pembimbing_1, p1.nama AS nama_pembimbing_1, p1.username AS username_pembimbing_1, p1.email_npm AS email_pembimbing_1,
+               p.id_pembimbing_2, p2.nama AS nama_pembimbing_2, p2.username AS username_pembimbing_2, p2.email_npm AS email_pembimbing_2
+        FROM pengguna p
+        LEFT JOIN data_referensi r ON r.id_referensi = p.id_role
+        LEFT JOIN pengguna p1 ON p1.id_pengguna = p.id_pembimbing_1
+        LEFT JOIN pengguna p2 ON p2.id_pengguna = p.id_pembimbing_2
+        WHERE p.id_pengguna = $1;
+    `, [idPengguna]);
+
+    const user = rows[0];
+    if (!user) {
+        throw ApiError.notFound('Pengguna tidak ditemukan.');
+    }
+
+    const pembimbing1 = formatPembimbing(
+        user.id_pembimbing_1, user.nama_pembimbing_1, user.username_pembimbing_1, user.email_pembimbing_1, 1,
+    );
+    const pembimbing2 = formatPembimbing(
+        user.id_pembimbing_2, user.nama_pembimbing_2, user.username_pembimbing_2, user.email_pembimbing_2, 2,
+    );
+
+    return {
+        id_pengguna: user.id_pengguna,
+        id_role: user.id_role,
+        role: user.role,
+        username: user.username,
+        nama: user.nama,
+        email_npm: user.email_npm,
+        status_aktif: user.status_aktif,
+        id_pembimbing_1: user.id_pembimbing_1,
+        id_pembimbing_2: user.id_pembimbing_2,
+        pembimbing_1: pembimbing1,
+        pembimbing_2: pembimbing2,
     };
 };
 
@@ -109,6 +174,7 @@ const logoutService = async (idPengguna, ipAddress = null) => {
 
 module.exports = {
     loginService,
+    profilPenggunaService,
     registerService,
     logoutService,
 };

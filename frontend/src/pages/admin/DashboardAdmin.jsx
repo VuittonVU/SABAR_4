@@ -17,11 +17,13 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
 
   // Form Pengguna
   const [formPengguna, setFormPengguna] = useState({
-    id_role: '2',
+    id_role: '',
     username: '',
     password: '',
     nama: '',
     email_npm: '',
+    id_pembimbing_1: '',
+    id_pembimbing_2: '',
   });
   const [modeEditPengguna, setModeEditPengguna] = useState(null); // idPengguna or null
 
@@ -41,15 +43,39 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
     Authorization: `Bearer ${token}`,
   };
 
+  const daftarRole = daftarReferensi.filter((r) => r.tipe === 'role');
+  const daftarDosenAktif = daftarPengguna.filter(
+    (p) => (p.role || '').toLowerCase() === 'dosen' && p.status_aktif,
+  );
+  const roleTerpilihObj = daftarRole.find((r) => String(r.id_referensi) === String(formPengguna.id_role));
+  const isRoleMahasiswa = (roleTerpilihObj?.nama || '').toLowerCase() === 'mahasiswa';
+
+  const getDefaultRoleId = (referensiList = daftarReferensi) => {
+    const roles = referensiList.filter((r) => r.tipe === 'role');
+    const mhs = roles.find((r) => r.nama.toLowerCase() === 'mahasiswa');
+    return String(mhs?.id_referensi ?? roles[0]?.id_referensi ?? '1');
+  };
+
   // Muat data sesuai tab aktif
   const muatPengguna = async () => {
     setLoading(true);
     setErrorMsg('');
     try {
-      const res = await fetch('/api/admin-audit/pengguna', { headers });
-      const json = await res.json();
-      if (res.ok && json.success) {
-        setDaftarPengguna(json.data || []);
+      const [resPengguna, resRef] = await Promise.all([
+        fetch('/api/admin-audit/pengguna', { headers }),
+        fetch('/api/admin-audit/referensi', { headers }),
+      ]);
+      const jsonPengguna = await resPengguna.json();
+      if (resPengguna.ok && jsonPengguna.success) {
+        setDaftarPengguna(jsonPengguna.data || []);
+      }
+      const jsonRef = await resRef.json();
+      if (resRef.ok && jsonRef.success) {
+        const refs = jsonRef.data || [];
+        setDaftarReferensi(refs);
+        setFormPengguna((prev) => (
+          prev.id_role ? prev : { ...prev, id_role: getDefaultRoleId(refs) }
+        ));
       }
     } catch {
       setErrorMsg('Gagal memuat daftar pengguna.');
@@ -103,12 +129,20 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
     setErrorMsg('');
 
     try {
+      const pembimbingPayload = isRoleMahasiswa
+        ? {
+            id_pembimbing_1: formPengguna.id_pembimbing_1 ? Number(formPengguna.id_pembimbing_1) : null,
+            id_pembimbing_2: formPengguna.id_pembimbing_2 ? Number(formPengguna.id_pembimbing_2) : null,
+          }
+        : {};
+
       if (modeEditPengguna) {
         const payload = {
           id_role: Number(formPengguna.id_role),
           username: formPengguna.username,
           nama: formPengguna.nama,
           email_npm: formPengguna.email_npm,
+          ...pembimbingPayload,
         };
         if (formPengguna.password) payload.password = formPengguna.password;
 
@@ -121,20 +155,33 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
         if (!res.ok || !json.success) throw new Error(json.message || 'Gagal mengubah pengguna.');
         setPesan('Data pengguna berhasil diperbarui.');
       } else {
+        const payload = {
+          id_role: Number(formPengguna.id_role),
+          username: formPengguna.username,
+          password: formPengguna.password,
+          nama: formPengguna.nama,
+          email_npm: formPengguna.email_npm,
+          ...pembimbingPayload,
+        };
         const res = await fetch('/api/admin-audit/pengguna', {
           method: 'POST',
           headers,
-          body: JSON.stringify({
-            ...formPengguna,
-            id_role: Number(formPengguna.id_role),
-          }),
+          body: JSON.stringify(payload),
         });
         const json = await res.json();
         if (!res.ok || !json.success) throw new Error(json.message || 'Gagal membuat pengguna baru.');
         setPesan('Pengguna baru berhasil ditambahkan.');
       }
       setModeEditPengguna(null);
-      setFormPengguna({ id_role: '2', username: '', password: '', nama: '', email_npm: '' });
+      setFormPengguna({
+        id_role: getDefaultRoleId(),
+        username: '',
+        password: '',
+        nama: '',
+        email_npm: '',
+        id_pembimbing_1: '',
+        id_pembimbing_2: '',
+      });
       muatPengguna();
     } catch (err) {
       setErrorMsg(err.message || 'Terjadi kesalahan pada server.');
@@ -292,12 +339,27 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#4a5568', marginBottom: '4px' }}>Role</label>
                   <select
                     value={formPengguna.id_role}
-                    onChange={(e) => setFormPengguna({ ...formPengguna, id_role: e.target.value })}
+                    onChange={(e) => setFormPengguna({
+                      ...formPengguna,
+                      id_role: e.target.value,
+                      id_pembimbing_1: '',
+                      id_pembimbing_2: '',
+                    })}
                     style={{ width: '100%', height: '38px', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e0' }}
                   >
-                    <option value="1">Dosen (ID: 1)</option>
-                    <option value="2">Mahasiswa (ID: 2)</option>
-                    <option value="3">Admin (ID: 3)</option>
+                    {daftarRole.length > 0 ? (
+                      daftarRole.map((r) => (
+                        <option key={r.id_referensi} value={String(r.id_referensi)}>
+                          {r.nama} (ID: {r.id_referensi})
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="1">Mahasiswa (ID: 1)</option>
+                        <option value="2">Dosen (ID: 2)</option>
+                        <option value="3">Admin (ID: 3)</option>
+                      </>
+                    )}
                   </select>
                 </div>
                 <div>
@@ -343,6 +405,48 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
                     style={{ width: '100%', height: '38px', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e0', boxSizing: 'border-box' }}
                   />
                 </div>
+                {isRoleMahasiswa && (
+                  <>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#4a5568', marginBottom: '4px' }}>
+                        Dosen Pembimbing 1
+                      </label>
+                      <select
+                        value={formPengguna.id_pembimbing_1}
+                        onChange={(e) => setFormPengguna({ ...formPengguna, id_pembimbing_1: e.target.value })}
+                        style={{ width: '100%', height: '38px', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e0' }}
+                      >
+                        <option value="">-- Belum ditetapkan --</option>
+                        {daftarDosenAktif
+                          .filter((d) => String(d.id_pengguna) !== String(formPengguna.id_pembimbing_2))
+                          .map((d) => (
+                            <option key={d.id_pengguna} value={String(d.id_pengguna)}>
+                              {d.nama} ({d.username})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#4a5568', marginBottom: '4px' }}>
+                        Dosen Pembimbing 2
+                      </label>
+                      <select
+                        value={formPengguna.id_pembimbing_2}
+                        onChange={(e) => setFormPengguna({ ...formPengguna, id_pembimbing_2: e.target.value })}
+                        style={{ width: '100%', height: '38px', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e0' }}
+                      >
+                        <option value="">-- Belum ditetapkan --</option>
+                        {daftarDosenAktif
+                          .filter((d) => String(d.id_pengguna) !== String(formPengguna.id_pembimbing_1))
+                          .map((d) => (
+                            <option key={d.id_pengguna} value={String(d.id_pengguna)}>
+                              {d.nama} ({d.username})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  </>
+                )}
                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
                   <button
                     type="submit"
@@ -355,7 +459,15 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
                       type="button"
                       onClick={() => {
                         setModeEditPengguna(null);
-                        setFormPengguna({ id_role: '2', username: '', password: '', nama: '', email_npm: '' });
+                        setFormPengguna({
+                          id_role: getDefaultRoleId(),
+                          username: '',
+                          password: '',
+                          nama: '',
+                          email_npm: '',
+                          id_pembimbing_1: '',
+                          id_pembimbing_2: '',
+                        });
                       }}
                       style={{ height: '38px', padding: '0 16px', backgroundColor: '#e2e8f0', color: '#4a5568', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
                     >
@@ -367,7 +479,7 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
             </div>
 
             {/* Tabel Daftar Pengguna */}
-            <div style={{ backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e7eeeb', overflow: 'hidden' }}>
+            <div style={{ backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e7eeeb', overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
                 <thead style={{ backgroundColor: '#f8faf9', borderBottom: '1px solid #e7eeeb' }}>
                   <tr>
@@ -376,28 +488,59 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
                     <th style={{ padding: '14px 18px' }}>Username</th>
                     <th style={{ padding: '14px 18px' }}>Nama</th>
                     <th style={{ padding: '14px 18px' }}>Email / NPM</th>
+                    <th style={{ padding: '14px 18px' }}>Dosen Pembimbing</th>
                     <th style={{ padding: '14px 18px' }}>Status</th>
                     <th style={{ padding: '14px 18px' }}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {daftarPengguna.map((p) => (
+                  {daftarPengguna.map((p) => {
+                    const roleName = p.role || (p.id_role === 1 ? 'Mahasiswa' : p.id_role === 2 ? 'Dosen' : 'Admin');
+                    const roleLower = roleName.toLowerCase();
+                    return (
                     <tr key={p.id_pengguna} style={{ borderBottom: '1px solid #edf2f0' }}>
                       <td style={{ padding: '12px 18px' }}>#{p.id_pengguna}</td>
                       <td style={{ padding: '12px 18px' }}>
-                        <span style={{ padding: '3px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: '700', backgroundColor: p.id_role === 1 ? '#e0f2fe' : p.id_role === 2 ? '#dcfce7' : '#fef3c7', color: p.id_role === 1 ? '#0369a1' : p.id_role === 2 ? '#15803d' : '#b45309' }}>
-                          {p.id_role === 1 ? 'Dosen' : p.id_role === 2 ? 'Mahasiswa' : 'Admin'}
+                        <span style={{
+                          padding: '3px 8px',
+                          borderRadius: '12px',
+                          fontSize: '11px',
+                          fontWeight: '700',
+                          backgroundColor: roleLower === 'dosen' ? '#e0f2fe' : roleLower === 'mahasiswa' ? '#dcfce7' : '#fef3c7',
+                          color: roleLower === 'dosen' ? '#0369a1' : roleLower === 'mahasiswa' ? '#15803d' : '#b45309',
+                        }}>
+                          {roleName}
                         </span>
                       </td>
                       <td style={{ padding: '12px 18px', fontWeight: '600' }}>{p.username}</td>
                       <td style={{ padding: '12px 18px' }}>{p.nama}</td>
                       <td style={{ padding: '12px 18px' }}>{p.email_npm}</td>
-                      <td style={{ padding: '12px 18px' }}>
-                        <span style={{ color: p.status_aktif ? '#15803d' : '#b91c1c', fontWeight: '700' }}>
-                          ● {p.status_aktif ? 'Aktif' : 'Nonaktif'}
-                        </span>
+                      <td style={{ padding: '12px 18px', fontSize: '12px' }}>
+                        {roleLower === 'mahasiswa' ? (
+                          p.nama_pembimbing_1 || p.nama_pembimbing_2 ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                              <span>
+                                <strong>P1:</strong> {p.nama_pembimbing_1 || <em style={{ color: '#94a3b8' }}>Belum ada</em>}
+                              </span>
+                              <span>
+                                <strong>P2:</strong> {p.nama_pembimbing_2 || <em style={{ color: '#94a3b8' }}>Belum ada</em>}
+                              </span>
+                            </div>
+                          ) : (
+                            <span style={{ padding: '2px 8px', borderRadius: '10px', fontSize: '11px', fontWeight: '600', backgroundColor: '#fef3c7', color: '#b45309' }}>
+                              Belum ditetapkan
+                            </span>
+                          )
+                        ) : (
+                          <span style={{ color: '#94a3b8' }}>-</span>
+                        )}
                       </td>
                       <td style={{ padding: '12px 18px' }}>
+                        <span style={{ color: p.status_aktif ? '#15803d' : '#b91c1c', fontWeight: '700' }}>
+                          {p.status_aktif ? 'Aktif' : 'Nonaktif'}
+                        </span>
+                      </td>
+                      <td style={{ padding: '12px 18px', whiteSpace: 'nowrap' }}>
                         <button
                           type="button"
                           onClick={() => {
@@ -408,6 +551,8 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
                               password: '',
                               nama: p.nama,
                               email_npm: p.email_npm,
+                              id_pembimbing_1: p.id_pembimbing_1 ? String(p.id_pembimbing_1) : '',
+                              id_pembimbing_2: p.id_pembimbing_2 ? String(p.id_pembimbing_2) : '',
                             });
                           }}
                           style={{ marginRight: '8px', padding: '4px 8px', border: '1px solid #cbd5e0', borderRadius: '4px', background: '#ffffff', cursor: 'pointer', fontSize: '12px' }}
@@ -432,7 +577,8 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

@@ -3,11 +3,20 @@ const { idValid } = require('../middlewares/otorisasi.middleware');
 const { sendSuccess } = require('../utils/apiResponse');
 const ApiError = require('../utils/apiError');
 
-const kolomPengguna = ['id_role', 'username', 'password', 'nama', 'email_npm'];
+const kolomPengguna = ['id_role', 'username', 'password', 'nama', 'email_npm', 'id_pembimbing_1', 'id_pembimbing_2'];
+const kolomPembimbing = ['id_pembimbing_1', 'id_pembimbing_2'];
 const kolomReferensi = ['tipe', 'nama', 'nilai', 'detail_info'];
 
 function bodyObject(body) {
     return body !== null && typeof body === 'object' && !Array.isArray(body);
+}
+
+function validNullableId(value) {
+    if (value === null) return true;
+    const normalized = typeof value === 'number' && Number.isSafeInteger(value)
+        ? String(value)
+        : value;
+    return idValid(normalized);
 }
 
 function validasiId(param) {
@@ -37,6 +46,8 @@ function validasiPengguna(buat) {
             || (body.username !== undefined && !validText('username', 50))
             || (body.nama !== undefined && !validText('nama', 150))
             || (body.email_npm !== undefined && !validText('email_npm', 100))
+            || (body.id_pembimbing_1 !== undefined && !validNullableId(body.id_pembimbing_1))
+            || (body.id_pembimbing_2 !== undefined && !validNullableId(body.id_pembimbing_2))
             || (body.password !== undefined
                 && (typeof body.password !== 'string'
                     || Buffer.byteLength(body.password, 'utf8') < 8
@@ -45,6 +56,19 @@ function validasiPengguna(buat) {
         }
         next();
     };
+}
+
+function validasiPembimbing(req, res, next) {
+    const body = req.body;
+    const keys = bodyObject(body) ? Object.keys(body) : [];
+    if (!keys.length || keys.some((key) => !kolomPembimbing.includes(key))) {
+        return next(ApiError.badRequest('Data dosen pembimbing tidak valid atau memuat kolom yang tidak diizinkan.'));
+    }
+    if ((body.id_pembimbing_1 !== undefined && !validNullableId(body.id_pembimbing_1))
+        || (body.id_pembimbing_2 !== undefined && !validNullableId(body.id_pembimbing_2))) {
+        return next(ApiError.badRequest('ID dosen pembimbing tidak valid.'));
+    }
+    next();
 }
 
 function validasiReferensi(buat) {
@@ -89,10 +113,12 @@ function handler(operation, message, status = 200) {
 module.exports = {
     validasiId,
     validasiPengguna,
+    validasiPembimbing,
     validasiReferensi,
     daftarPengguna: handler((id, unused, body, ip) => service.daftarPengguna(id, ip), 'Daftar pengguna berhasil diambil.'),
     buatPengguna: handler((id, unused, body, ip) => service.buatPengguna(id, body, ip), 'Pengguna berhasil dibuat.', 201),
     ubahPengguna: handler((id, idTarget, body, ip) => service.ubahPengguna(id, idTarget, body, ip), 'Pengguna berhasil diperbarui.'),
+    aturPembimbing: handler((id, idTarget, body, ip) => service.aturPembimbingMahasiswa(id, idTarget, body, ip), 'Dosen pembimbing mahasiswa berhasil diperbarui.'),
     aktifkanPengguna: handler((id, idTarget, body, ip) => service.ubahStatusPengguna(id, idTarget, true, ip), 'Pengguna berhasil diaktifkan.'),
     nonaktifkanPengguna: handler((id, idTarget, body, ip) => service.ubahStatusPengguna(id, idTarget, false, ip), 'Pengguna berhasil dinonaktifkan.'),
     daftarReferensi: handler((id, unused, body, ip) => service.daftarReferensi(id, ip), 'Daftar referensi berhasil diambil.'),

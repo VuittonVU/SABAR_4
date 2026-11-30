@@ -60,10 +60,11 @@ export function Notifikasi({ user, onNavigate }) {
       });
       const json = await res.json();
       if (res.ok && json.success) {
+        const waktuDibacaServer = json.data?.waktu_dibaca || new Date().toISOString();
         setNotifikasiList((prev) =>
           prev.map((n) =>
             n.id_notifikasi === idNotifikasi
-              ? { ...n, status_dibaca: true, waktu_dibaca: new Date().toISOString() }
+              ? { ...n, status_dibaca: true, waktu_dibaca: waktuDibacaServer }
               : n
           )
         );
@@ -231,17 +232,33 @@ export function Notifikasi({ user, onNavigate }) {
                   >
                     {item.pesan}
                   </p>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-1 font-mono">
-                    <Clock className="w-3 h-3" />
-                    <span>
-                      {new Date(item.waktu_dibuat).toLocaleString('id-ID', {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400 mt-1 font-mono">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="w-3 h-3" />
+                      <span>
+                        {new Date(item.waktu_dibuat).toLocaleString('id-ID', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
                     </span>
+                    {item.status_dibaca && item.waktu_dibaca && (
+                      <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-sans font-semibold text-[10px]">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>
+                          Dibaca{' '}
+                          {new Date(item.waktu_dibaca).toLocaleString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

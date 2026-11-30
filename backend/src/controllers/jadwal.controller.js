@@ -30,7 +30,7 @@ function handler(operation, message, status = 200) {
 
 async function daftarAktif(req, res, next) {
     try {
-        const data = await service.daftarAktif(res.locals.idPengguna);
+        const data = await service.daftarAktif(res.locals.idPengguna, res.locals.peran);
         return sendSuccess(res, 'Daftar jadwal aktif berhasil diambil.', data);
     } catch (err) {
         next(err);

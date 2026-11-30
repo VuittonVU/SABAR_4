@@ -41,24 +41,28 @@ async function resetDatabase() {
     const defaultPassword = 'password123';
     const passwordHash = await bcrypt.hash(defaultPassword, 10);
 
-    console.log('4. Menambahkan 1 dummy data Dosen...');
+    console.log('4. Menambahkan 3 dummy data Dosen (2 pembimbing & 1 dosen lain)...');
     const { rows: dosenRows } = await query(`
         INSERT INTO pengguna (
             id_role, username, kata_sandi_hash, nama, email_npm, status_aktif
-        ) VALUES (
-            $1, 'dosen', $2, 'Dr. John Doe, M.Kom.', 'dosen@sabar.ac.id', TRUE
-        ) RETURNING id_pengguna, username, nama, email_npm;
+        ) VALUES
+            ($1, 'dosen', $2, 'Dr. John Doe, M.Kom.', 'dosen@sabar.ac.id', TRUE),
+            ($1, 'dosen2', $2, 'Dr. Siti Rahma, M.T.', 'dosen2@sabar.ac.id', TRUE),
+            ($1, 'dosen3', $2, 'Dr. Hendra Wijaya, M.Sc.', 'dosen3@sabar.ac.id', TRUE)
+        RETURNING id_pengguna, username, nama, email_npm;
     `, [roleMap['Dosen'], passwordHash]);
-    const dosen = dosenRows[0];
+    const [dosen, dosen2, dosen3] = dosenRows;
 
-    console.log('5. Menambahkan 1 dummy data Mahasiswa...');
+    console.log('5. Menambahkan 1 dummy data Mahasiswa dengan 2 Dosen Pembimbing...');
     const { rows: mhsRows } = await query(`
         INSERT INTO pengguna (
-            id_role, username, kata_sandi_hash, nama, email_npm, status_aktif
+            id_role, username, kata_sandi_hash, nama, email_npm, status_aktif,
+            id_pembimbing_1, id_pembimbing_2
         ) VALUES (
-            $1, 'mahasiswa', $2, 'Budi Pratama', 'mahasiswa@sabar.ac.id', TRUE
-        ) RETURNING id_pengguna, username, nama, email_npm;
-    `, [roleMap['Mahasiswa'], passwordHash]);
+            $1, 'mahasiswa', $2, 'Budi Pratama', 'mahasiswa@sabar.ac.id', TRUE,
+            $3, $4
+        ) RETURNING id_pengguna, username, nama, email_npm, id_pembimbing_1, id_pembimbing_2;
+    `, [roleMap['Mahasiswa'], passwordHash, dosen.id_pengguna, dosen2.id_pengguna]);
     const mhs = mhsRows[0];
 
     console.log('6. Menambahkan 1 akun Administrator...');
@@ -71,14 +75,16 @@ async function resetDatabase() {
     `, [roleMap['Admin'], passwordHash]);
     const admin = adminRows[0];
 
-    console.log('7. Menambahkan 1 jadwal bimbingan aktif untuk Dosen...');
+    console.log('7. Menambahkan jadwal bimbingan aktif untuk masing-masing Dosen...');
     const { rows: jadwalRows } = await query(`
         INSERT INTO jadwal_bimbingan (
             id_dosen, tanggal, jam_mulai, jam_selesai, ruang, kuota_mhs, status_jadwal, durasi_menit
-        ) VALUES (
-            $1, CURRENT_DATE + INTERVAL '1 day', '09:00:00', '12:00:00', 'R. Bimbingan 204', 10, 'Aktif', 15
-        ) RETURNING id_jadwal, to_char(tanggal, 'YYYY-MM-DD') as tanggal, jam_mulai, jam_selesai, kuota_mhs, status_jadwal;
-    `, [dosen.id_pengguna]);
+        ) VALUES
+            ($1, CURRENT_DATE + INTERVAL '1 day', '09:00:00', '12:00:00', 'R. Bimbingan 204', 10, 'Aktif', 15),
+            ($2, CURRENT_DATE + INTERVAL '2 day', '13:00:00', '15:00:00', 'R. Bimbingan 301', 8, 'Aktif', 20),
+            ($3, CURRENT_DATE + INTERVAL '1 day', '10:00:00', '12:00:00', 'R. Bimbingan 105', 5, 'Aktif', 15)
+        RETURNING id_jadwal, id_dosen, to_char(tanggal, 'YYYY-MM-DD') as tanggal, jam_mulai, jam_selesai, kuota_mhs, status_jadwal;
+    `, [dosen.id_pengguna, dosen2.id_pengguna, dosen3.id_pengguna]);
     const jadwal = jadwalRows[0];
 
     console.log('8. Membersihkan berkas fisik lama di private storage...');
@@ -96,16 +102,18 @@ async function resetDatabase() {
     console.log('DATABASE BERHASIL DIRESET & DI-SEEDING!');
     console.log('==========================================');
     console.log('Akun Dosen:');
-    console.log(`- Username: ${dosen.username}`);
-    console.log(`- Nama    : ${dosen.nama}`);
-    console.log(`- Email   : ${dosen.email_npm}`);
-    console.log(`- Password: ${defaultPassword}`);
+    console.log(`- Pembimbing 1 : ${dosen.username} (${dosen.nama})`);
+    console.log(`- Pembimbing 2 : ${dosen2.username} (${dosen2.nama})`);
+    console.log(`- Dosen Lain   : ${dosen3.username} (${dosen3.nama}) [bukan pembimbing Budi]`);
+    console.log(`- Password     : ${defaultPassword}`);
     console.log('------------------------------------------');
     console.log('Akun Mahasiswa:');
-    console.log(`- Username: ${mhs.username}`);
-    console.log(`- Nama    : ${mhs.nama}`);
-    console.log(`- Email   : ${mhs.email_npm}`);
-    console.log(`- Password: ${defaultPassword}`);
+    console.log(`- Username     : ${mhs.username}`);
+    console.log(`- Nama         : ${mhs.nama}`);
+    console.log(`- Email        : ${mhs.email_npm}`);
+    console.log(`- Pembimbing 1 : ${dosen.nama} (#${mhs.id_pembimbing_1})`);
+    console.log(`- Pembimbing 2 : ${dosen2.nama} (#${mhs.id_pembimbing_2})`);
+    console.log(`- Password     : ${defaultPassword}`);
     console.log('------------------------------------------');
     console.log('Akun Admin:');
     console.log(`- Username: ${admin.username}`);

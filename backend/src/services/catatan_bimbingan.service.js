@@ -45,6 +45,10 @@ async function tambahCatatan(idAntrian, idDosen, isiCatatan) {
             return null;
         }
 
+        await client.query(
+            `UPDATE antrian SET waktu_feedback = CURRENT_TIMESTAMP WHERE id_antrian = $1`,
+            [idAntrian],
+        );
         await beriNotifikasi(client, idAntrian);
         return rows[0];
     });
@@ -68,6 +72,10 @@ async function ubahCatatan(idAntrian, idCatatan, idDosen, isiCatatan) {
             return null;
         }
 
+        await client.query(
+            `UPDATE antrian SET waktu_feedback = CURRENT_TIMESTAMP WHERE id_antrian = $1`,
+            [idAntrian],
+        );
         await beriNotifikasi(client, idAntrian);
         return rows[0];
     });
