@@ -6,11 +6,13 @@ const { autentikasi } = require("../middlewares/otorisasi.middleware");
 
 router.post(
     '/login',
+    require('../middlewares/auth_limit.middleware'),
     AuthController.login
 );
 
 router.post(
     '/register',
+    require('../middlewares/auth_limit.middleware'),
     AuthController.register
 );
 
@@ -31,4 +33,12 @@ router.post(
     }
 );
 
+const resetService = require('../services/password_reset.service');
+const { sendSuccess } = require('../utils/apiResponse');
+router.post('/forgot-password', require('../middlewares/auth_limit.middleware'), async (req,res,next) => {
+    try { return sendSuccess(res,await resetService.request(req.body?.email),null); } catch(err) {next(err);}
+});
+router.post('/reset-password', require('../middlewares/auth_limit.middleware'), async (req,res,next) => {
+    try { await resetService.reset(req.body?.token,req.body?.password); return sendSuccess(res,'Kata sandi diperbarui. Silakan masuk kembali.',null); } catch(err) {next(err);}
+});
 module.exports = router;

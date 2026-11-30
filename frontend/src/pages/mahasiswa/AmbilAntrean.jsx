@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import BatalkanAntrean from '../../components/BatalkanAntrean.jsx';
+import { useEffectEvent } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -18,7 +20,7 @@ import {
 } from 'lucide-react';
 import { STATUS_BADGE_STYLES } from '../../constants/index.js';
 
-export function AmbilAntrean({ user, onNavigate }) {
+export function AmbilAntrean({ onNavigate }) {
   const [jadwalList, setJadwalList] = useState([]);
   const [antreanAktif, setAntreanAktif] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -65,9 +67,10 @@ export function AmbilAntrean({ user, onNavigate }) {
     }
   }
 
-  useEffect(() => {
+  const onLoad = useEffectEvent(() => {
     muatData();
-  }, []);
+  });
+  useEffect(() => { const timer=setTimeout(onLoad,0); return () => clearTimeout(timer); }, []);
 
   async function handleAmbilAntrean(idJadwal) {
     setSubmittingId(idJadwal);
@@ -250,6 +253,11 @@ export function AmbilAntrean({ user, onNavigate }) {
             </div>
 
             <div className="p-4 bg-slate-50 flex items-center justify-end gap-3 border-t border-slate-100">
+              <BatalkanAntrean antrean={antreanAktif} onSuccess={async () => {
+                setAntreanAktif(null);
+                await muatData();
+                setSukses({ judul: 'Antrean berhasil dibatalkan', pesan: 'Kuota tersedia kembali. Pembatalan juga tercatat di Pusat Notifikasi.' });
+              }} />
               <button
                 type="button"
                 onClick={() => onNavigate && onNavigate('/dashboard-mahasiswa')}

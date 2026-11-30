@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import { showMessage, askConfirmation } from '../../utils/dialogs.jsx';
+import { useEffectEvent } from 'react';
+import { useEffect, useState } from 'react';
 
-export function DashboardAdmin({ user, onNavigate, onLogout }) {
-  const namaUser = user?.nama || 'Administrator';
-  const username = user?.username || 'admin';
+export function DashboardAdmin() {
 
   // tab: 'overview' | 'pengguna' | 'referensi' | 'audit'
   const [tabAktif, setTabAktif] = useState('pengguna');
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
   const [pesan, setPesan] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -90,11 +90,12 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
     }
   };
 
-  useEffect(() => {
+  const onLoad = useEffectEvent(() => {
     if (tabAktif === 'pengguna') muatPengguna();
     if (tabAktif === 'referensi') muatReferensi();
     if (tabAktif === 'audit') muatAudit();
-  }, [tabAktif]);
+  });
+  useEffect(() => { const timer=setTimeout(onLoad,0); return () => clearTimeout(timer); }, [tabAktif]);
 
   // Aksi Pengguna
   const handleSimpanPengguna = async (e) => {
@@ -152,7 +153,7 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
       if (!res.ok || !json.success) throw new Error(json.message || 'Gagal mengubah status.');
       muatPengguna();
     } catch (err) {
-      alert(err.message || 'Gagal mengubah status akun pengguna.');
+      showMessage(err.message || 'Gagal mengubah status akun pengguna.');
     }
   };
 
@@ -191,7 +192,7 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
   };
 
   const handleHapusReferensi = async (idReferensi) => {
-    if (!window.confirm('Yakin ingin menghapus data referensi ini?')) return;
+    if (!await askConfirmation('Yakin ingin menghapus data referensi ini?')) return;
     try {
       const res = await fetch(`/api/admin-audit/referensi/${idReferensi}`, {
         method: 'DELETE',
@@ -201,7 +202,7 @@ export function DashboardAdmin({ user, onNavigate, onLogout }) {
       if (!res.ok || !json.success) throw new Error(json.message || 'Gagal menghapus referensi.');
       muatReferensi();
     } catch (err) {
-      alert(err.message || 'Gagal menghapus referensi.');
+      showMessage(err.message || 'Gagal menghapus referensi.');
     }
   };
 

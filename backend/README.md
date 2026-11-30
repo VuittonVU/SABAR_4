@@ -34,3 +34,7 @@ pembacaan melalui layanan ini ditulis ke `AUDIT_LOG`; kredensial dan isi
 berkas tidak menjadi bagian dari data audit. Migrasikan skema dengan
 `node scripts/migrate-jadwal-notifikasi.cjs` sebelum menjalankan versi backend
 ini. Autentikasi memeriksa status akun dan peran terkini dari basis data.
+
+## Paket completion 30 November
+
+Jalankan migrasi runner sebelum server: `npm run migrate`. Runner mencakup storage, versi berkas dan pemulihan akun. Lihat `../MULAI-DI-SINI.md` dan `../docs/release/` untuk panduan terbaru. `npm test` memerlukan `TEST_DATABASE_URL` terpisah dan menggunakan schema terisolasi. Untuk production gunakan `npm start` setelah build frontend. SMTP dikonfigurasi melalui `.env.example`; kredensial nyata tidak termasuk paket.

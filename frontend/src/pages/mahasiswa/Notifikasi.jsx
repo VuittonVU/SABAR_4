@@ -1,22 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import {
-  Bell,
-  BellOff,
-  Mail,
-  MailCheck,
-  CheckCheck,
-  Loader2,
-  CheckCircle2,
-  AlertCircle,
-  Clock,
-} from 'lucide-react';
+import { useEffectEvent } from 'react';
+import { useEffect, useState } from 'react';
+import { BellOff, Mail, MailCheck, CheckCheck, Loader2, CheckCircle2, Clock } from 'lucide-react';
 import {
   NOTIFIKASI_FILTER,
   NOTIFIKASI_PAGE_LIMIT,
 } from '../../constants/index.js';
 
-export function Notifikasi({ user, onNavigate }) {
+export function Notifikasi() {
   const [notifikasiList, setNotifikasiList] = useState([]);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState(NOTIFIKASI_FILTER.SEMUA);
   const [aksiLoading, setAksiLoading] = useState(false);
@@ -24,11 +16,11 @@ export function Notifikasi({ user, onNavigate }) {
 
   const token = localStorage.getItem('token');
 
-  const muatNotifikasi = async () => {
+  const muatNotifikasi = async (older = false) => {
     setLoading(true);
     setPesanFeedback('');
     try {
-      const res = await fetch(`/api/notifikasi?limit=${NOTIFIKASI_PAGE_LIMIT}`, {
+      const res = await fetch(`/api/notifikasi?limit=${NOTIFIKASI_PAGE_LIMIT}${older && notifikasiList.length ? `&sebelum=${notifikasiList.at(-1).id_notifikasi}` : ''}`, {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
@@ -36,8 +28,9 @@ export function Notifikasi({ user, onNavigate }) {
       });
       const json = await res.json();
       if (res.ok && json.success) {
-        setNotifikasiList(json.data || []);
-      }
+        setNotifikasiList(prev => older ? [...prev, ...(json.data || [])] : (json.data || []));
+        setHasMore(json.data?.length === NOTIFIKASI_PAGE_LIMIT);
+      } else { throw new Error(json.message || 'Gagal memuat notifikasi.'); }
     } catch {
       setPesanFeedback('Gagal memuat daftar notifikasi.');
     } finally {
@@ -45,9 +38,10 @@ export function Notifikasi({ user, onNavigate }) {
     }
   };
 
-  useEffect(() => {
+  const onLoad = useEffectEvent(() => {
     muatNotifikasi();
-  }, []);
+  });
+  useEffect(() => { const timer=setTimeout(onLoad,0); return () => clearTimeout(timer); }, []);
 
   const handleTandaiDibaca = async (idNotifikasi) => {
     try {
@@ -259,6 +253,7 @@ export function Notifikasi({ user, onNavigate }) {
           ))}
         </div>
       )}
+      {hasMore && <button type="button" disabled={loading} onClick={() => muatNotifikasi(true)} className="p-3 mt-4 border rounded-xl">Muat notifikasi sebelumnya</button>}
     </main>
   );
 }

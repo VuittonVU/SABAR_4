@@ -41,7 +41,7 @@ async function ambilValidasiAntrean(client, idAntrian, idPengguna, peran) {
 }
 
 /**
- * Transaksi Dua Tahap (Two-Phase Commit) Unggah Berkas Revisi:
+ * Transaksi database dengan kompensasi storage Unggah Berkas Revisi:
  * Tahap 1: Objek fisik telah disimpan ke Private Storage oleh Multer.
  * Tahap 2: Catat metadata pada tabel berkas_revisi dalam database transaction.
  * Rollback: Jika DB gagal, hapus objek fisik di storage.
@@ -64,18 +64,35 @@ async function unggahBerkas({ idPengguna, peran, idAntrian, file, statusRevisi =
     }
 
     try {
+        const handle = await fs.promises.open(file.path,'r');
+        let header;
+        try { const buffer=Buffer.alloc(8); await handle.read(buffer,0,8,0); header=buffer; } finally {await handle.close();}
+        const ext=path.extname(file.originalname).toLowerCase();
+        const valid = ext === '.pdf' ? header.subarray(0,5).toString() === '%PDF-'
+          : ext === '.doc' ? header.toString('hex') === 'd0cf11e0a1b11ae1'
+          : ext === '.docx' && header.subarray(0,4).toString('hex') === '504b0304';
+        if (!valid) throw ApiError.badRequest('Isi berkas tidak sesuai format dokumen.');
+        if (ext === '.docx') {
+            const bytes = await fs.promises.readFile(file.path);
+            const names = new Set(); let expanded=0;
+            for (let i=0;i+46<=bytes.length;i++) {
+                if (bytes.readUInt32LE(i)!==0x02014b50) continue;
+                const length=bytes.readUInt16LE(i+28), extra=bytes.readUInt16LE(i+30), comment=bytes.readUInt16LE(i+32);
+                if(i+46+length+extra+comment>bytes.length) throw ApiError.badRequest('Arsip DOCX rusak.');
+                const name=bytes.subarray(i+46,i+46+length).toString('utf8');
+                if(name.split('/').includes('..') || name.startsWith('/')) throw ApiError.badRequest('Arsip DOCX tidak valid.');
+                expanded+=bytes.readUInt32LE(i+24); names.add(name); i+=45+length+extra+comment;
+            }
+            if (!names.has('[Content_Types].xml') || !names.has('word/document.xml') || expanded>100*1024*1024) throw ApiError.badRequest('Berkas bukan dokumen DOCX yang valid atau terlalu besar setelah diekstrak.');
+        }
         return await transaction(async (client) => {
+            await client.query('SELECT id_antrian FROM antrian WHERE id_antrian=$1 FOR UPDATE', [idAntrian]);
             // Validasi antrean dan hak akses pengguna
             const antrean = await ambilValidasiAntrean(client, idAntrian, idPengguna, peran);
 
             // Hitung nomor versi revisi berikutnya
-            const { rows: hitungVersi } = await client.query(`
-                SELECT COUNT(*)::int AS total_berkas
-                FROM berkas_revisi
-                WHERE id_antrian = $1
-            `, [idAntrian]);
-
-            const versiKe = (hitungVersi[0]?.total_berkas || 0) + 1;
+            const {rows: counterRows} = await client.query('UPDATE antrian SET berkas_counter=berkas_counter+1 WHERE id_antrian=$1 RETURNING berkas_counter',[idAntrian]);
+            const versiKe=counterRows[0].berkas_counter;
             const statusLabel = statusRevisi && typeof statusRevisi === 'string'
                 ? statusRevisi.trim().slice(0, 150)
                 : `Revisi v${versiKe}`;
@@ -90,8 +107,9 @@ async function unggahBerkas({ idPengguna, peran, idAntrian, file, statusRevisi =
                     ukuran_file,
                     status_revisi,
                     storage_path,
+                    versi,
                     waktu_upload
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
                 RETURNING id_berkas, id_antrian, id_pengunggah, nama_file, tipe_berkas,
                           ukuran_file, status_revisi, storage_path,
                           to_char(waktu_upload, 'YYYY-MM-DD HH24:MI:SS') AS waktu_upload
@@ -103,6 +121,7 @@ async function unggahBerkas({ idPengguna, peran, idAntrian, file, statusRevisi =
                 file.size,
                 statusLabel,
                 file.filename,
+                versiKe,
             ]);
 
             const berkas = berkasRows[0];
@@ -201,7 +220,7 @@ async function daftarBerkasAntrean({ idPengguna, peran, idAntrian }) {
 
     const { rows } = await query(`
         SELECT b.id_berkas, b.id_antrian, b.id_pengunggah, b.nama_file, b.tipe_berkas,
-               b.ukuran_file, b.status_revisi,
+               b.ukuran_file, b.status_revisi, b.versi,
                to_char(b.waktu_upload, 'YYYY-MM-DD HH24:MI:SS') AS waktu_upload,
                p.nama AS nama_pengunggah,
                r.nama AS peran_pengunggah
@@ -214,7 +233,7 @@ async function daftarBerkasAntrean({ idPengguna, peran, idAntrian }) {
 
     return rows.map((b, idx) => ({
         ...b,
-        versi: `v${idx + 1}`,
+        versi: `v${b.versi}`,
     }));
 }
 

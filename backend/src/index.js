@@ -21,7 +21,8 @@ app.use(requestLogger);
 // Routing utama
 app.use('/api', routes);
 
-app.get('/', (req, res) => {
+app.get('/', (req, res, next) => {
+    if (config.env === 'production') return next();
     res.json({
         success: true,
         message: 'SABAR Backend is Running',
@@ -29,6 +30,15 @@ app.get('/', (req, res) => {
     });
 });
 
+if (config.env === 'production') {
+  const path = require('node:path');
+  const dist = path.resolve(__dirname, '../../frontend/dist');
+  app.use(express.static(dist));
+  app.get('/{*path}', (req,res,next) => {
+    if (req.path.startsWith('/api/')) return next();
+    res.sendFile(path.join(dist,'index.html'));
+  });
+}
 // Penanganan route tidak ditemukan (404)
 app.use(notFoundHandler);
 

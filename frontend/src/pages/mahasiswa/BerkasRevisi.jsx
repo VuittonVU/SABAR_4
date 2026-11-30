@@ -1,4 +1,6 @@
-import React, { useEffect, useState, useRef } from 'react';
+import { showMessage, askConfirmation } from '../../utils/dialogs.jsx';
+import { useEffectEvent } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import {
   FileText,
   UploadCloud,
@@ -27,7 +29,7 @@ import {
   STATUS_BADGE_STYLES,
 } from '../../constants/index.js';
 
-export function BerkasRevisi({ user, onNavigate }) {
+export function BerkasRevisi({ onNavigate }) {
   const [riwayatList, setRiwayatList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -131,9 +133,10 @@ export function BerkasRevisi({ user, onNavigate }) {
     }
   };
 
-  useEffect(() => {
+  const onLoad = useEffectEvent(() => {
     muatRiwayatDanCatatan();
-  }, []);
+  });
+  useEffect(() => { const timer=setTimeout(onLoad,0); return () => clearTimeout(timer); }, []);
 
   const toggleDetailCatatan = async (idAntrian) => {
     if (expandedCatatan[idAntrian]) {
@@ -308,7 +311,7 @@ export function BerkasRevisi({ user, onNavigate }) {
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      alert(err.message || 'Gagal mengunduh berkas.');
+      showMessage(err.message || 'Gagal mengunduh berkas.');
     }
   };
 
@@ -324,7 +327,7 @@ export function BerkasRevisi({ user, onNavigate }) {
 
   const handleSimpanEditKeterangan = async (idBerkas, idAntrian) => {
     if (!editingKeterangan.trim()) {
-      alert('Keterangan berkas tidak boleh kosong.');
+      showMessage('Keterangan berkas tidak boleh kosong.');
       return;
     }
 
@@ -348,14 +351,14 @@ export function BerkasRevisi({ user, onNavigate }) {
       setEditingKeterangan('');
       await muatDaftarBerkas(idAntrian);
     } catch (err) {
-      alert(err.message || 'Gagal mengubah keterangan berkas.');
+      showMessage(err.message || 'Gagal mengubah keterangan berkas.');
     } finally {
       setProcessingAksiId(null);
     }
   };
 
   const handleHapusBerkasMahasiswa = async (idBerkas, idAntrian, namaFile) => {
-    if (!window.confirm(`Hapus berkas revisi "${namaFile}"? Berkas fisik dan catatan draf akan dihapus secara permanen.`)) {
+    if (!await askConfirmation(`Hapus berkas revisi "${namaFile}"? Berkas fisik dan catatan draf akan dihapus secara permanen.`)) {
       return;
     }
 
@@ -375,7 +378,7 @@ export function BerkasRevisi({ user, onNavigate }) {
 
       await muatDaftarBerkas(idAntrian);
     } catch (err) {
-      alert(err.message || 'Gagal menghapus berkas revisi.');
+      showMessage(err.message || 'Gagal menghapus berkas revisi.');
     } finally {
       setProcessingAksiId(null);
     }
@@ -440,12 +443,12 @@ export function BerkasRevisi({ user, onNavigate }) {
             const statusMsg = statusMsgPerAntrean[item.id_antrian];
 
             return (
-              <div
+              <details
                 key={item.id_antrian}
-                className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 shadow-xs space-y-6"
+                className="group bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 shadow-xs"
               >
                 {/* Header Sesi Antrean */}
-                <div className="flex flex-col sm:flex-row justify-between sm:items-start gap-3 pb-5 border-b border-slate-100">
+                <summary className="list-none [&::-webkit-details-marker]:hidden flex flex-col sm:flex-row justify-between sm:items-start gap-3 cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700">
                   <div>
                     <div className="flex items-center gap-2.5 mb-1.5 flex-wrap">
                       <span className="bg-[#153b36] text-[#c4f036] font-extrabold text-xs px-2.5 py-1 rounded-lg">
@@ -457,7 +460,7 @@ export function BerkasRevisi({ user, onNavigate }) {
                           'bg-slate-100 text-slate-700 border-slate-200'
                         }`}
                       >
-                        ● {item.status_antrian}
+                        {item.status_antrian}
                       </span>
                     </div>
                     <h3 className="text-base sm:text-lg font-bold text-slate-800">
@@ -473,9 +476,15 @@ export function BerkasRevisi({ user, onNavigate }) {
                       Waktu: {item.jam_mulai?.slice(0, 5)} - {item.jam_selesai?.slice(0, 5)} WIB
                     </div>
                     {item.ruang && <div>Ruangan: {item.ruang}</div>}
+                    <div className="flex items-center gap-1.5 sm:justify-end pt-2 text-emerald-800 font-semibold">
+                      <span className="group-open:hidden">Buka detail sesi</span>
+                      <span className="hidden group-open:inline">Tutup detail sesi</span>
+                      <ChevronDown aria-hidden="true" className="w-4 h-4 transition-transform group-open:rotate-180" />
+                    </div>
                   </div>
-                </div>
+                </summary>
 
+                <div className="mt-6 pt-5 border-t border-slate-100 space-y-6">
                 {/* Panel Unggah Berkas Revisi (Drag & Drop / Picker) */}
                 <div className="border border-slate-200/90 rounded-xl p-4 sm:p-5 bg-white space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -956,7 +965,8 @@ export function BerkasRevisi({ user, onNavigate }) {
                     </div>
                   );
                 })()}
-              </div>
+                </div>
+              </details>
             );
           })}
         </div>

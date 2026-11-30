@@ -1,28 +1,26 @@
-import React, { useEffect, useState } from 'react';
-import {
-  Calendar,
-  Clock,
-  Users,
-  MapPin,
-  Plus,
-  Edit3,
-  Trash2,
-  CheckCircle2,
-  AlertTriangle,
-  ArrowLeft,
-  Check,
-  Loader2,
-  CalendarDays,
-  Timer,
-} from 'lucide-react';
+import { showMessage, askConfirmation } from '../../utils/dialogs.jsx';
+import { useEffectEvent } from 'react';
+import { useEffect, useState } from 'react';
+import { Clock, Users, MapPin, Plus, Edit3, Trash2, CheckCircle2, AlertTriangle, ArrowLeft, Check, Loader2, CalendarDays, Timer } from 'lucide-react';
 import {
   formatTanggalIndo,
   STATUS_JADWAL_BADGE,
   FORM_JADWAL_DEFAULT,
 } from '../../constants/index.js';
 
-export const KelolaJadwal = ({ onNavigate, user }) => {
+export const KelolaJadwal = () => {
   const [daftarJadwal, setDaftarJadwal] = useState([]);
+  const [tersembunyi, setTersembunyi] = useState(() => {
+    try { const value = JSON.parse(localStorage.getItem('sabar.hiddenSchedules') || '[]'); return Array.isArray(value) ? value.map(String) : []; } catch { return []; }
+  });
+  const [lihatTersembunyi, setLihatTersembunyi] = useState(false);
+  const daftarTerlihat = daftarJadwal.filter(j => lihatTersembunyi || j.status !== 'Nonaktif' || !tersembunyi.includes(String(j.id)));
+  function simpanTersembunyi(value) {
+    try { localStorage.setItem('sabar.hiddenSchedules', JSON.stringify(value)); } catch { setPesanError('Preferensi tampilan tidak dapat disimpan di browser ini.'); return; }
+    setTersembunyi(value);
+    setJadwalTerpilih(null);
+  }
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [pesanError, setPesanError] = useState('');
@@ -77,9 +75,10 @@ export const KelolaJadwal = ({ onNavigate, user }) => {
     }
   };
 
-  useEffect(() => {
+  const onLoad = useEffectEvent(() => {
     muatDaftarJadwal();
-  }, []);
+  });
+  useEffect(() => { const timer=setTimeout(onLoad,0); return () => clearTimeout(timer); }, []);
 
   const handlePilihJadwal = (jadwal) => {
     if (jadwalTerpilih?.id === jadwal.id) {
@@ -223,36 +222,17 @@ export const KelolaJadwal = ({ onNavigate, user }) => {
     setPesanError('');
   };
 
-  const handleHapusJadwal = async (idJadwal) => {
-    const konfirmasi = window.confirm(
-      'Apakah Anda yakin ingin menghapus jadwal ini?'
-    );
-    if (!konfirmasi) return;
-
-    setSubmitting(true);
-    setPesanError('');
-
-    try {
-      const response = await fetch(`/api/jadwal/${idJadwal}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Gagal menghapus jadwal bimbingan.');
-      }
-
-      setDaftarJadwal((prev) => prev.filter((j) => j.id !== idJadwal));
-      setJadwalTerpilih(null);
-    } catch (err) {
-      alert(err.message || 'Terjadi kesalahan saat menghapus jadwal.');
-    } finally {
-      setSubmitting(false);
+  const handleSembunyikan = async (jadwal) => {
+    if (jadwal.status !== 'Nonaktif') {
+      await showMessage('Nonaktifkan jadwal terlebih dahulu sebelum memilih Delete. Klik Ubah Jadwal, pilih status Nonaktif, lalu simpan perubahan.');
+      return;
+    }
+    if (tersembunyi.includes(String(jadwal.id))) {
+      simpanTersembunyi(tersembunyi.filter(id => id !== String(jadwal.id)));
+      return;
+    }
+    if (await askConfirmation('Sembunyikan jadwal Nonaktif ini dari daftar? Riwayat tetap tersimpan. Anda dapat menampilkannya kembali melalui Lihat jadwal tersembunyi. Preferensi ini hanya berlaku di browser ini.')) {
+      simpanTersembunyi([...tersembunyi, String(jadwal.id)]);
     }
   };
 
@@ -302,6 +282,10 @@ export const KelolaJadwal = ({ onNavigate, user }) => {
       {/* TAMPILAN DAFTAR JADWAL */}
       {tampilan === 'list' && (
         <section>
+          <label className="mb-4 flex items-center gap-2 text-sm text-slate-600">
+            <input type="checkbox" checked={lihatTersembunyi} onChange={e => setLihatTersembunyi(e.target.checked)} />
+            Lihat jadwal tersembunyi (browser ini)
+          </label>
           {loading ? (
             <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col items-center justify-center gap-3">
               <Loader2 className="w-8 h-8 animate-spin text-[#153b36]" />
@@ -309,16 +293,16 @@ export const KelolaJadwal = ({ onNavigate, user }) => {
                 Memuat data jadwal bimbingan...
               </p>
             </div>
-          ) : daftarJadwal.length === 0 ? (
+          ) : daftarTerlihat.length === 0 ? (
             <div className="p-8 sm:p-12 text-center bg-white rounded-2xl border border-slate-200/80 shadow-xs max-w-xl mx-auto">
               <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-[#153b36] flex items-center justify-center mx-auto mb-4">
                 <CalendarDays className="w-7 h-7" />
               </div>
               <h3 className="text-base font-bold text-slate-800 mb-1">
-                Belum Ada Jadwal Bimbingan
+                Tidak Ada Jadwal untuk Ditampilkan
               </h3>
               <p className="text-sm text-slate-500 leading-relaxed mb-6">
-                Anda belum membuat sesi jadwal bimbingan aktif. Mahasiswa tidak dapat mengambil nomor antrean sebelum jadwal dibuka.
+                Buat jadwal baru atau centang Lihat jadwal tersembunyi untuk menampilkan kembali jadwal yang disembunyikan.
               </p>
               <button
                 type="button"
@@ -331,7 +315,7 @@ export const KelolaJadwal = ({ onNavigate, user }) => {
             </div>
           ) : (
             <div className="space-y-4">
-              {daftarJadwal.map((jadwal) => {
+              {daftarTerlihat.map((jadwal) => {
                 const isSelected = jadwalTerpilih?.id === jadwal.id;
                 const badgeClass = STATUS_JADWAL_BADGE[jadwal.status] || 'bg-slate-100 text-slate-700';
 
@@ -365,7 +349,7 @@ export const KelolaJadwal = ({ onNavigate, user }) => {
                           <div className="flex items-center gap-1.5">
                             <Users className="w-3.5 h-3.5 text-slate-400" />
                             <span>
-                              Terdaftar: <strong className="text-slate-800">{jadwal.peserta}</strong> / {jadwal.kuota} mahasiswa
+                              Peserta (selain dibatalkan): <strong className="text-slate-800">{jadwal.peserta}</strong> / {jadwal.kuota} mahasiswa
                             </span>
                           </div>
 
@@ -399,6 +383,7 @@ export const KelolaJadwal = ({ onNavigate, user }) => {
                         <button
                           type="button"
                           disabled={submitting}
+                          title={jadwal.status !== 'Nonaktif' ? 'Ubah status menjadi Nonaktif sebelum menyembunyikan jadwal' : 'Hanya menyembunyikan di browser ini'}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleEdit();
@@ -412,14 +397,15 @@ export const KelolaJadwal = ({ onNavigate, user }) => {
                         <button
                           type="button"
                           disabled={submitting}
+                          title={jadwal.status !== 'Nonaktif' ? 'Ubah status menjadi Nonaktif sebelum menyembunyikan jadwal' : 'Hanya menyembunyikan di browser ini'}
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleHapusJadwal(jadwal.id);
+                            handleSembunyikan(jadwal);
                           }}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                          <span>{submitting ? 'Memproses...' : 'Hapus'}</span>
+                          <span>{tersembunyi.includes(String(jadwal.id)) ? 'Tampilkan Kembali' : 'Delete'}</span>
                         </button>
                       </div>
                     )}

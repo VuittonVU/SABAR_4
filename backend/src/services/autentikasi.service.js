@@ -13,7 +13,7 @@ const loginService = async ({ nim, username, password }) => {
     }
 
     const { rows } = await query(`
-        SELECT p.id_pengguna, p.id_role, p.status_aktif, r.nama AS role, p.username, p.kata_sandi_hash, p.nama, p.email_npm
+        SELECT p.id_pengguna, p.id_role, p.status_aktif, p.token_version, r.nama AS role, p.username, p.kata_sandi_hash, p.nama, p.email_npm
         FROM pengguna p
         LEFT JOIN data_referensi r ON r.id_referensi = p.id_role
         WHERE p.username = $1 OR LOWER(p.email_npm) = LOWER($1);
@@ -33,6 +33,7 @@ const loginService = async ({ nim, username, password }) => {
         {
             sub: String(user.id_pengguna),
             role: user.role,
+            ver: user.token_version,
         },
         config.jwt.secret,
         {
@@ -64,9 +65,16 @@ const registerService = async ({ id_role, nama, nim, username, email, password }
         throw ApiError.badRequest('Semua data pendaftaran wajib diisi.');
     }
 
-    if (!id_role) {
-        throw ApiError.badRequest('Role pengguna wajib dipilih.');
+    const role = await query("SELECT id_referensi FROM data_referensi WHERE tipe='role' AND nama='Mahasiswa'");
+    if (role.rows.length !== 1) throw ApiError.serviceUnavailable('Role mahasiswa belum dikonfigurasi.');
+    if (id_role && String(id_role) !== String(role.rows[0].id_referensi)) {
+        throw ApiError.forbidden('Pendaftaran mandiri hanya untuk mahasiswa.');
     }
+    id_role = role.rows[0].id_referensi;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailUser) || emailUser.length > 100 || identitas.length > 50 || namaUser.length > 150) {
+        throw ApiError.badRequest('Nama, identitas, atau email tidak valid.');
+    }
+    if (passwordUser.length < 8 || Buffer.byteLength(passwordUser, 'utf8') > 72) throw ApiError.badRequest('Kata sandi minimal 8 karakter dan maksimal 72 byte.');
 
     const existing = await query(
         `SELECT username, email_npm FROM pengguna WHERE username = $1 OR email_npm = $2;`,

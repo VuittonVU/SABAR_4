@@ -9,6 +9,7 @@ const kolomJadwal = `j.id_jadwal, to_char(j.tanggal, 'YYYY-MM-DD') AS tanggal,
     to_char(j.jam_selesai, 'HH24:MI:SS') AS jam_selesai, j.ruang`;
 const transisi = new Map([
     ['Menunggu', ['Dipanggil', 'Ditunda']],
+    ['Dijadwalkan Ulang', ['Dipanggil', 'Ditunda']],
     ['Dipanggil', ['Selesai', 'Ditunda']],
     ['Ditunda', ['Dijadwalkan Ulang', 'Menunggu']],
 ]);
@@ -68,6 +69,7 @@ async function ubahStatus(idDosen, idAntrian, input) {
     }
 
     return transaction(async (client) => {
+        await client.query('SELECT id_pengguna FROM pengguna WHERE id_pengguna=$1 FOR UPDATE', [idDosen]);
         const lama = await ambilAntrean(client, idDosen, idAntrian, true);
         if (lama.versi !== versi) {
             throw ApiError.conflict('Data antrean sudah berubah. Muat ulang sebelum mencoba kembali.');
@@ -215,7 +217,7 @@ async function kalkulasiEstimasi(db, idJadwal, nomorAntrian, durasiMenit = 15, j
         SELECT COUNT(*)::int AS antrean_di_depan
         FROM antrian
         WHERE id_jadwal = $1
-          AND status_antrian IN ('Menunggu', 'Dipanggil')
+          AND status_antrian IN ('Menunggu', 'Dipanggil', 'Dijadwalkan Ulang')
           AND nomor_antrian < $2
     `, [idJadwal, nomorAntrian]);
 
@@ -262,6 +264,10 @@ async function ambilNomorAntrean(idMahasiswa, idJadwal) {
     }
 
     return transaction(async (client) => {
+        const owner = await client.query('SELECT id_dosen FROM jadwal_bimbingan WHERE id_jadwal=$1', [idJadwal]);
+        if (!owner.rows.length) throw ApiError.notFound('Jadwal tidak ditemukan.');
+        await client.query('SELECT id_pengguna FROM pengguna WHERE id_pengguna=$1 FOR UPDATE', [owner.rows[0].id_dosen]);
+        await client.query('SELECT id_pengguna FROM pengguna WHERE id_pengguna=$1 FOR UPDATE', [idMahasiswa]);
         // 1. Kunci baris jadwal dengan FOR UPDATE untuk mencegah race condition kuota
         const { rows: jadwalRows } = await client.query(`
             SELECT j.id_jadwal, j.id_dosen, to_char(j.tanggal, 'YYYY-MM-DD') AS tanggal,
@@ -280,6 +286,7 @@ async function ambilNomorAntrean(idMahasiswa, idJadwal) {
         }
 
         const jadwal = jadwalRows[0];
+        if (jadwal.tanggal < new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' })) throw ApiError.conflict('Jadwal sudah lewat.');
         if (jadwal.status_jadwal.toLowerCase() !== 'aktif') {
             throw ApiError.conflict('Jadwal bimbingan tidak aktif atau sudah ditutup.');
         }
@@ -301,7 +308,7 @@ async function ambilNomorAntrean(idMahasiswa, idJadwal) {
             SELECT a.id_antrian, a.nomor_antrian, a.status_antrian, to_char(j.tanggal, 'YYYY-MM-DD') AS tanggal
             FROM antrian a
             JOIN jadwal_bimbingan j ON j.id_jadwal = a.id_jadwal
-            WHERE a.id_mahasiswa = $1 AND a.status_antrian IN ('Menunggu', 'Dipanggil')
+            WHERE a.id_mahasiswa = $1 AND a.status_antrian IN ('Menunggu', 'Dipanggil', 'Ditunda', 'Dijadwalkan Ulang')
               AND a.id_jadwal <> $2
             LIMIT 1
         `, [idMahasiswa, idJadwal]);
@@ -312,10 +319,10 @@ async function ambilNomorAntrean(idMahasiswa, idJadwal) {
 
         // 3. Validasi ketersediaan kuota
         const { rows: hitungRows } = await client.query(`
-            SELECT COUNT(*)::int AS total_terdaftar,
+            SELECT COUNT(*) FILTER (WHERE status_antrian <> 'Dibatalkan')::int AS total_terdaftar,
                    COALESCE(MAX(nomor_antrian), 0)::int AS nomor_terakhir
             FROM antrian
-            WHERE id_jadwal = $1 AND status_antrian NOT IN ('Dibatalkan')
+            WHERE id_jadwal = $1
         `, [idJadwal]);
 
         const totalTerdaftar = hitungRows[0].total_terdaftar;
@@ -425,7 +432,7 @@ async function antreanAktifMahasiswa(idMahasiswa) {
         JOIN jadwal_bimbingan j ON j.id_jadwal = a.id_jadwal
         JOIN pengguna p ON p.id_pengguna = j.id_dosen
         WHERE a.id_mahasiswa = $1
-          AND a.status_antrian IN ('Menunggu', 'Dipanggil', 'Ditunda')
+          AND a.status_antrian IN ('Menunggu', 'Dipanggil', 'Ditunda', 'Dijadwalkan Ulang')
         ORDER BY a.waktu_daftar DESC
         LIMIT 1
     `, [idMahasiswa]);
@@ -533,6 +540,17 @@ async function batalAntreanMahasiswa(idMahasiswa, idAntrian) {
                 id_antrian, id_user, status_lama, status_baru, jadwal_lama, jadwal_baru, catatan_perubahan
             ) VALUES ($1, $2, 'Menunggu', 'Dibatalkan', $3::jsonb, $3::jsonb, 'Dibatalkan oleh mahasiswa')
         `, [idAntrian, idMahasiswa, JSON.stringify(snapshot(antrean))]);
+
+        await catatNotifikasi({
+            idPengguna: idMahasiswa,
+            idAntrian,
+            pesan: `Antrean #${antrean.nomor_antrian} untuk bimbingan tanggal ${antrean.tanggal} berhasil dibatalkan.`,
+        }, client);
+        await catatNotifikasi({
+            idPengguna: antrean.id_dosen,
+            idAntrian,
+            pesan: `Mahasiswa membatalkan antrean #${antrean.nomor_antrian} untuk bimbingan tanggal ${antrean.tanggal}.`,
+        }, client);
 
         return { id_antrian: idAntrian, status_antrian: 'Dibatalkan' };
     });

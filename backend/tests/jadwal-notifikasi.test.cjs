@@ -35,6 +35,8 @@ test('Jadwal, antrean, dan notifikasi melalui API dengan PostgreSQL terisolasi',
             '20261122_jadwal_notifikasi.sql',
             '20261123_antrean_status.sql',
             '20261128_admin_audit.sql',
+            '20261129_berkas_revisi_storage.sql',
+            '20261130_completion.sql',
         ]) {
             const migration = fs.readFileSync(path.join(__dirname, '../migrations', migrationName), 'utf8');
             await pool.query(migration);
