@@ -8,6 +8,8 @@ export const AppLayout = ({
   user,
   onNavigate,
   onLogout,
+  adminTab,
+  onAdminTabChange,
   children,
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(() => {
@@ -60,6 +62,8 @@ export const AppLayout = ({
         currentPath={currentPath}
         user={user}
         onNavigate={onNavigate}
+        adminTab={adminTab}
+        onAdminTabChange={onAdminTabChange}
       />
 
       {/* Area Konten Utama */}

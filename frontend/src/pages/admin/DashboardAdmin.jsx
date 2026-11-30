@@ -2,10 +2,10 @@ import { showMessage, askConfirmation } from '../../utils/dialogs.jsx';
 import { useEffectEvent } from 'react';
 import { useEffect, useState } from 'react';
 
-export function DashboardAdmin() {
+export function DashboardAdmin({ activeTab = 'pengguna' }) {
 
   // tab: 'overview' | 'pengguna' | 'referensi' | 'audit'
-  const [tabAktif, setTabAktif] = useState('pengguna');
+  const tabAktif = activeTab;
   const [, setLoading] = useState(false);
   const [pesan, setPesan] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -263,55 +263,6 @@ export function DashboardAdmin() {
           Panel kontrol terpadu untuk Akun Pengguna, Master Data Referensi, dan Pengawasan Audit Log.
         </p>
       </header>
-
-        {/* Tab Navigation Buttons */}
-        <div style={{ display: 'flex', gap: '10px', marginBottom: '24px', borderBottom: '1px solid #dce6e3', paddingBottom: '12px' }}>
-          <button
-            type="button"
-            onClick={() => setTabAktif('pengguna')}
-            style={{
-              padding: '8px 18px',
-              borderRadius: '6px',
-              border: 'none',
-              backgroundColor: tabAktif === 'pengguna' ? '#087568' : '#e5f2ef',
-              color: tabAktif === 'pengguna' ? '#ffffff' : '#087568',
-              fontWeight: '700',
-              cursor: 'pointer'
-            }}
-          >
-            Tab Pengguna ({daftarPengguna.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTabAktif('referensi')}
-            style={{
-              padding: '8px 18px',
-              borderRadius: '6px',
-              border: 'none',
-              backgroundColor: tabAktif === 'referensi' ? '#087568' : '#e5f2ef',
-              color: tabAktif === 'referensi' ? '#ffffff' : '#087568',
-              fontWeight: '700',
-              cursor: 'pointer'
-            }}
-          >
-            Tab Data Referensi ({daftarReferensi.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTabAktif('audit')}
-            style={{
-              padding: '8px 18px',
-              borderRadius: '6px',
-              border: 'none',
-              backgroundColor: tabAktif === 'audit' ? '#087568' : '#e5f2ef',
-              color: tabAktif === 'audit' ? '#ffffff' : '#087568',
-              fontWeight: '700',
-              cursor: 'pointer'
-            }}
-          >
-            Tab Audit Log ({daftarAudit.length})
-          </button>
-        </div>
 
         {pesan && (
           <div style={{ padding: '12px 16px', marginBottom: '20px', backgroundColor: '#e3f2ee', border: '1px solid #a3cfc4', borderRadius: '8px', color: '#087568', fontWeight: '600' }}>

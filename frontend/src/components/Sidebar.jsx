@@ -6,8 +6,9 @@ import {
   FileText,
   Clock,
   Bell,
-  Shield,
   Ticket,
+  Database,
+  ClipboardList,
   ChevronLeft,
   ChevronRight,
   X,
@@ -21,6 +22,8 @@ export const Sidebar = ({
   onToggle,
   mobileOpen = false,
   onCloseMobile,
+  adminTab,
+  onAdminTabChange,
 }) => {
   const role = (user?.role || "Mahasiswa").toLowerCase();
 
@@ -41,8 +44,6 @@ export const Sidebar = ({
         return <Clock className="w-5 h-5 flex-shrink-0" />;
       case "/notifikasi":
         return <Bell className="w-5 h-5 flex-shrink-0" />;
-      case "/dashboard-admin":
-        return <Shield className="w-5 h-5 flex-shrink-0" />;
       default:
         return <Home className="w-5 h-5 flex-shrink-0" />;
     }
@@ -60,7 +61,6 @@ export const Sidebar = ({
     }
     if (role === "admin") {
       return [
-        { path: "/dashboard-admin", label: "Dashboard Admin" },
         { path: "/notifikasi", label: "Pusat Notifikasi" },
       ];
     }
@@ -79,6 +79,14 @@ export const Sidebar = ({
     if (onCloseMobile) {
       onCloseMobile();
     }
+  };
+
+  const handleAdminTabClick = (tab) => {
+    onAdminTabChange?.(tab);
+    if (currentPath !== "/dashboard-admin") {
+      onNavigate?.("/dashboard-admin");
+    }
+    onCloseMobile?.();
   };
 
   return (
@@ -122,6 +130,37 @@ export const Sidebar = ({
 
       {/* Navigasi Menu */}
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
+        {role === "admin" &&
+          [
+            { id: "pengguna", label: "Pengguna", Icon: Users },
+            { id: "referensi", label: "Data Referensi", Icon: Database },
+            { id: "audit", label: "Audit Log", Icon: ClipboardList },
+          ].map(({ id, label, Icon }) => {
+            const isAktif = currentPath === "/dashboard-admin" && adminTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleAdminTabClick(id)}
+                title={collapsed ? label : undefined}
+                aria-pressed={isAktif}
+                className={`
+                  w-full flex items-center gap-3.5 px-3 py-3 rounded-xl text-sm font-semibold
+                  transition-all duration-150 text-left cursor-pointer group relative
+                  ${isAktif ? "bg-[#c4f036] text-[#153b36] shadow-xs" : "text-slate-300 hover:text-white hover:bg-white/10"}
+                  ${collapsed ? "md:justify-center md:px-0" : ""}
+                `}
+              >
+                <Icon className={`w-5 h-5 flex-shrink-0 ${isAktif ? "text-[#153b36]" : "text-slate-300 group-hover:text-white"}`} />
+                <span className={`truncate ${collapsed ? "md:hidden" : "inline-block"}`}>{label}</span>
+                {collapsed && (
+                  <div className="hidden md:group-hover:block absolute left-full ml-3 px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-lg shadow-xl whitespace-nowrap z-50 pointer-events-none">
+                    {label}
+                  </div>
+                )}
+              </button>
+            );
+          })}
         {items.map((item) => {
           const isAktif = currentPath === item.path;
           return (

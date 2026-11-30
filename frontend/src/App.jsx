@@ -180,6 +180,7 @@ export default function App() {
       return null;
     }
   });
+  const [adminTab, setAdminTab] = useState('pengguna');
 
   function go(nextPath) {
     window.history.pushState(null, '', nextPath);
@@ -285,7 +286,14 @@ export default function App() {
     },
     '/dashboard-admin': {
       title: 'Dashboard Admin',
-      component: <DashboardAdmin onNavigate={go} onLogout={handleLogout} user={currentUser} />,
+      component: (
+        <DashboardAdmin
+          activeTab={adminTab}
+          onNavigate={go}
+          onLogout={handleLogout}
+          user={currentUser}
+        />
+      ),
     },
     '/profil': {
       title: 'Profil Pengguna',
@@ -311,6 +319,8 @@ export default function App() {
         user={currentUser}
         onNavigate={go}
         onLogout={handleLogout}
+        adminTab={adminTab}
+        onAdminTabChange={setAdminTab}
       >
         {page.component}
       </AppLayout>
