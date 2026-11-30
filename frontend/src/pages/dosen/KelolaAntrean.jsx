@@ -1,27 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  Users,
-  Clock,
-  Calendar,
-  MapPin,
-  PhoneCall,
-  CheckCircle2,
-  PauseCircle,
-  CalendarClock,
-  FileText,
-  Download,
-  AlertTriangle,
-  ArrowLeft,
-  Loader2,
-  MessageSquare,
-  File,
-  Eye,
-  Check,
-  RotateCcw,
-  Paperclip,
-  X,
-  Trash2,
-} from 'lucide-react';
+import { showMessage, askConfirmation } from '../../utils/dialogs.jsx';
+import { useEffectEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { PhoneCall, CheckCircle2, PauseCircle, CalendarClock, FileText, Download, AlertTriangle, ArrowLeft, Loader2, File, Check, Paperclip, X, Trash2 } from 'lucide-react';
 import {
   formatTanggalIndo,
   formatUkuranBerkas,
@@ -29,7 +9,7 @@ import {
   BERKAS_CONFIG,
 } from '../../constants/index.js';
 
-export const KelolaAntrean = ({ onNavigate, user }) => {
+export const KelolaAntrean = () => {
   const [daftarAntrean, setDaftarAntrean] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -119,10 +99,11 @@ export const KelolaAntrean = ({ onNavigate, user }) => {
     }
   };
 
-  useEffect(() => {
+  const onLoad = useEffectEvent(() => {
     muatDataAntrean();
     muatJadwalDosen();
-  }, []);
+  });
+  useEffect(() => { const timer=setTimeout(onLoad,0); return () => clearTimeout(timer); }, []);
 
   // Saat antrean dipilih: muat catatan & berkas revisi mahasiswa
   const handlePilihAntrean = async (antrean) => {
@@ -250,7 +231,7 @@ export const KelolaAntrean = ({ onNavigate, user }) => {
     if (!antreanTerpilih) return;
 
     if (!catatanEdit.trim() && !berkasLampiranCatatan) {
-      alert('Catatan bimbingan tidak boleh kosong.');
+      showMessage('Catatan bimbingan tidak boleh kosong.');
       return;
     }
 
@@ -324,7 +305,7 @@ export const KelolaAntrean = ({ onNavigate, user }) => {
           if (resB.ok && jB.success && Array.isArray(jB.data)) {
             setBerkasList(jB.data);
           }
-        } catch {}
+        } catch { /* Storage or optional reload is unavailable. */ }
       }
 
       const antreanBaru = {
@@ -345,7 +326,7 @@ export const KelolaAntrean = ({ onNavigate, user }) => {
 
       setTampilan('note-success');
     } catch (err) {
-      alert(err.message || 'Terjadi kesalahan saat menyimpan catatan bimbingan.');
+      showMessage(err.message || 'Terjadi kesalahan saat menyimpan catatan bimbingan.');
     } finally {
       setSubmitting(false);
     }
@@ -375,12 +356,12 @@ export const KelolaAntrean = ({ onNavigate, user }) => {
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      alert(err.message || 'Gagal mengunduh berkas.');
+      showMessage(err.message || 'Gagal mengunduh berkas.');
     }
   };
 
   const handleHapusBerkasDosen = async (idBerkas, namaFile) => {
-    if (!window.confirm(`Hapus berkas lampiran catatan "${namaFile}"? Berkas fisik akan dihapus secara permanen.`)) {
+    if (!await askConfirmation(`Hapus berkas lampiran catatan "${namaFile}"? Berkas fisik akan dihapus secara permanen.`)) {
       return;
     }
 
@@ -410,9 +391,9 @@ export const KelolaAntrean = ({ onNavigate, user }) => {
         if (resB.ok && jB.success && Array.isArray(jB.data)) {
           setBerkasList(jB.data);
         }
-      } catch {}
+      } catch { /* Storage or optional reload is unavailable. */ }
     } catch (err) {
-      alert(err.message || 'Gagal menghapus berkas.');
+      showMessage(err.message || 'Gagal menghapus berkas.');
     } finally {
       setSubmitting(false);
     }
@@ -428,12 +409,12 @@ export const KelolaAntrean = ({ onNavigate, user }) => {
     e.preventDefault();
 
     if (!idJadwalBaru) {
-      alert('Silakan pilih jadwal baru untuk menjadwalkan ulang antrean ini.');
+      showMessage('Silakan pilih jadwal baru untuk menjadwalkan ulang antrean ini.');
       return;
     }
 
     if (String(idJadwalBaru) === String(antreanTerpilih.id_jadwal)) {
-      alert('Jadwal baru harus berbeda dari jadwal sebelumnya.');
+      showMessage('Jadwal baru harus berbeda dari jadwal sebelumnya.');
       return;
     }
 
@@ -576,7 +557,7 @@ export const KelolaAntrean = ({ onNavigate, user }) => {
 
                 {/* Tombol Tindakan Alur Status */}
                 <div className="flex flex-wrap items-center gap-2">
-                  {antreanTerpilih.status === 'Menunggu' && (
+                  {['Menunggu','Dijadwalkan Ulang'].includes(antreanTerpilih.status) && (
                     <>
                       <button
                         type="button"
@@ -892,12 +873,12 @@ export const KelolaAntrean = ({ onNavigate, user }) => {
                     if (!file) return;
                     const ext = file.name.split('.').pop().toLowerCase();
                     if (!BERKAS_CONFIG.ALLOWED_EXTENSIONS.includes(ext)) {
-                      alert('Format berkas harus PDF, DOC, atau DOCX.');
+                      showMessage('Format berkas harus PDF, DOC, atau DOCX.');
                       e.target.value = '';
                       return;
                     }
                     if (file.size > BERKAS_CONFIG.MAX_SYSTEM_LIMIT_BYTES) {
-                      alert(`Ukuran berkas (${formatUkuranBerkas(file.size)}) melebihi batas sistem 20 MB.`);
+                      showMessage(`Ukuran berkas (${formatUkuranBerkas(file.size)}) melebihi batas sistem 20 MB.`);
                       e.target.value = '';
                       return;
                     }

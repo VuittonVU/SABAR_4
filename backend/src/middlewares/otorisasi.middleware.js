@@ -34,13 +34,13 @@ async function autentikasi(req, res, next) {
 
     try {
         const { rows } = await query(`
-            SELECT p.id_pengguna::text AS id_pengguna, p.status_aktif, r.nama AS role
+            SELECT p.id_pengguna::text AS id_pengguna, p.status_aktif, p.token_version, r.nama AS role
             FROM pengguna p
             JOIN data_referensi r ON r.id_referensi = p.id_role
             WHERE p.id_pengguna = $1 AND r.tipe = 'role';
         `, [payload.sub]);
         const user = rows[0];
-        if (!user || !user.status_aktif) {
+        if (!user || !user.status_aktif || (payload.ver ?? 0) !== user.token_version) {
             return next(ApiError.unauthorized('Akun tidak aktif atau tidak tersedia.'));
         }
 

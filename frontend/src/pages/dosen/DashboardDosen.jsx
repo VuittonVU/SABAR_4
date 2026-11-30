@@ -1,19 +1,28 @@
-import React from 'react';
-import {
-  Users,
-  Calendar,
-  History,
-  Sparkles,
-  Clock,
-  ArrowRight,
-  BookOpen,
-  FileCheck,
-  CalendarDays,
-  CheckCircle2,
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Users, Calendar, History, Clock, ArrowRight } from 'lucide-react';
 import { formatTanggalIndo } from '../../constants/index.js';
 
 export const DashboardDosen = ({ onNavigate, user }) => {
+  const [summary,setSummary] = useState(null);
+  const [error,setError] = useState('');
+  useEffect(() => {
+    let active=true;
+    async function load() {
+      try {
+        const headers={Authorization:`Bearer ${localStorage.getItem('token')}`};
+        const results=await Promise.all(['/api/jadwal','/api/antrean'].map(async url => {
+          const response=await fetch(url,{headers}); const body=await response.json();
+          if (!response.ok) throw new Error(body.message || 'Ringkasan gagal dimuat.');
+          return body.data;
+        }));
+        const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'});
+        const jadwal=results[0].filter(j=>String(j.tanggal).slice(0,10)===today);
+        const antrean=results[1].filter(a=>String(a.tanggal).slice(0,10)===today);
+        if(active) {setSummary({sesi:jadwal.length,peserta:antrean.length,menunggu:antrean.filter(a=>a.status_antrian==='Menunggu').length,selesai:antrean.filter(a=>a.status_antrian==='Selesai').length});setError('');}
+      } catch(err) {if(active)setError(err.message);}
+    }
+    load(); const timer=setInterval(load,15000); return ()=>{active=false;clearInterval(timer);};
+  },[]);
   const namaDosen = user?.nama || 'Dosen Pembimbing';
   const todayFormatted = new Date().toISOString().slice(0, 10);
 
@@ -35,7 +44,7 @@ export const DashboardDosen = ({ onNavigate, user }) => {
           <div className="flex items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
               <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-              Ruang Bimbingan Aktif
+              {summary ? `${summary.sesi} sesi hari ini` : 'Memuat sesi'}
             </span>
           </div>
 
@@ -89,6 +98,8 @@ export const DashboardDosen = ({ onNavigate, user }) => {
         </div>
       </section>
 
+      {error && <p role="alert">{error}</p>}
+      {summary && <section className="bg-white p-6 rounded-2xl mb-6" aria-label="Ringkasan hari ini">Peserta: {summary.peserta} • Menunggu: {summary.menunggu} • Selesai: {summary.selesai}</section>}
       {/* Menu Aksi Cepat */}
       <section>
         <h2 className="text-lg sm:text-xl font-bold text-[#153b36] mb-4">

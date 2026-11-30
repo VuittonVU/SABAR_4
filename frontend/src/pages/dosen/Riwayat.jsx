@@ -1,25 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  History,
-  FileText,
-  Download,
-  ArrowLeft,
-  Calendar,
-  Clock,
-  User,
-  CheckCircle2,
-  AlertTriangle,
-  File,
-  Loader2,
-  ChevronRight,
-  MessageSquare,
-  Milestone,
-  Paperclip,
-  Check,
-  X,
-  Pencil,
-  Trash2,
-} from 'lucide-react';
+import { showMessage, askConfirmation } from '../../utils/dialogs.jsx';
+import { useEffectEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { History, FileText, Download, ArrowLeft, Clock, User, CheckCircle2, AlertTriangle, File, Loader2, ChevronRight, MessageSquare, Milestone, Paperclip, Check, X, Pencil, Trash2 } from 'lucide-react';
 import {
   formatTanggalIndo,
   formatTanggalSingkatIndo,
@@ -28,7 +10,7 @@ import {
   BERKAS_CONFIG,
 } from '../../constants/index.js';
 
-export const Riwayat = ({ onNavigate, user }) => {
+export const Riwayat = () => {
   const [daftarRiwayat, setDaftarRiwayat] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pesanError, setPesanError] = useState('');
@@ -53,10 +35,10 @@ export const Riwayat = ({ onNavigate, user }) => {
   const token = localStorage.getItem('token');
 
   const normalisasiRiwayat = (item) => {
-    const berkasMapped = (item.berkas_revisi || []).map((b, idx, arr) => ({
+    const berkasMapped = (item.berkas_revisi || []).map((b) => ({
       id: b.id_berkas,
       id_berkas: b.id_berkas,
-      versi: `v${arr.length - idx}`,
+      versi: `v${b.versi}`,
       namaFile: b.nama_file,
       nama_file: b.nama_file,
       tanggal: b.waktu_upload?.slice(0, 10) || item.tanggal,
@@ -107,9 +89,10 @@ export const Riwayat = ({ onNavigate, user }) => {
     }
   };
 
-  useEffect(() => {
+  const onLoad = useEffectEvent(() => {
     muatDataRiwayat();
-  }, []);
+  });
+  useEffect(() => { const timer=setTimeout(onLoad,0); return () => clearTimeout(timer); }, []);
 
   const handleBukaDetail = (riwayat) => {
     setRiwayatTerpilih(riwayat.id);
@@ -137,13 +120,13 @@ export const Riwayat = ({ onNavigate, user }) => {
 
     const ext = file.name.split('.').pop().toLowerCase();
     if (!BERKAS_CONFIG.ALLOWED_EXTENSIONS.includes(ext)) {
-      alert('Format berkas harus PDF, DOC, atau DOCX.');
+      showMessage('Format berkas harus PDF, DOC, atau DOCX.');
       e.target.value = '';
       return;
     }
 
     if (file.size > BERKAS_CONFIG.MAX_SYSTEM_LIMIT_BYTES) {
-      alert(`Ukuran berkas (${formatUkuranBerkas(file.size)}) melebihi batas sistem 20 MB.`);
+      showMessage(`Ukuran berkas (${formatUkuranBerkas(file.size)}) melebihi batas sistem 20 MB.`);
       e.target.value = '';
       return;
     }
@@ -165,7 +148,7 @@ export const Riwayat = ({ onNavigate, user }) => {
     if (!riwayatDetail) return;
 
     if (!catatanFeedback.trim() && !berkasLampiran) {
-      alert('Silakan tuliskan catatan arahan feedback atau lampirkan berkas catatan.');
+      showMessage('Silakan tuliskan catatan arahan feedback atau lampirkan berkas catatan.');
       return;
     }
 
@@ -252,12 +235,12 @@ export const Riwayat = ({ onNavigate, user }) => {
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      alert(err.message || 'Gagal mengunduh berkas.');
+      showMessage(err.message || 'Gagal mengunduh berkas.');
     }
   };
 
   const handleHapusBerkasDosen = async (idBerkas, namaFile) => {
-    if (!window.confirm(`Hapus berkas lampiran catatan "${namaFile}"? Berkas fisik akan dihapus secara permanen.`)) {
+    if (!await askConfirmation(`Hapus berkas lampiran catatan "${namaFile}"? Berkas fisik akan dihapus secara permanen.`)) {
       return;
     }
 
@@ -277,7 +260,7 @@ export const Riwayat = ({ onNavigate, user }) => {
 
       await muatDataRiwayat();
     } catch (err) {
-      alert(err.message || 'Gagal menghapus berkas.');
+      showMessage(err.message || 'Gagal menghapus berkas.');
     } finally {
       setProcessingAction(false);
     }
@@ -295,7 +278,7 @@ export const Riwayat = ({ onNavigate, user }) => {
 
   const handleSimpanEditCatatan = async (idCatatan, idAntrian) => {
     if (!isiEditCatatan.trim()) {
-      alert('Isi catatan bimbingan tidak boleh kosong.');
+      showMessage('Isi catatan bimbingan tidak boleh kosong.');
       return;
     }
 
@@ -319,14 +302,14 @@ export const Riwayat = ({ onNavigate, user }) => {
       setIsiEditCatatan('');
       await muatDataRiwayat();
     } catch (err) {
-      alert(err.message || 'Gagal memperbarui catatan.');
+      showMessage(err.message || 'Gagal memperbarui catatan.');
     } finally {
       setProcessingAction(false);
     }
   };
 
   const handleHapusCatatan = async (idCatatan, idAntrian) => {
-    if (!window.confirm('Hapus catatan arahan bimbingan ini?')) {
+    if (!await askConfirmation('Hapus catatan arahan bimbingan ini?')) {
       return;
     }
 
@@ -346,7 +329,7 @@ export const Riwayat = ({ onNavigate, user }) => {
 
       await muatDataRiwayat();
     } catch (err) {
-      alert(err.message || 'Gagal menghapus catatan.');
+      showMessage(err.message || 'Gagal menghapus catatan.');
     } finally {
       setProcessingAction(false);
     }

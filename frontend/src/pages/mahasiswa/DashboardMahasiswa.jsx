@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import BatalkanAntrean from '../../components/BatalkanAntrean.jsx';
+import { useEffect, useEffectEvent, useState } from 'react';
 import {
   RefreshCw,
   Clock,
@@ -21,13 +22,12 @@ import {
 } from 'lucide-react';
 import { STATUS_BADGE_STYLES } from '../../constants/index.js';
 
-export function DashboardMahasiswa({ user, onNavigate }) {
+export function DashboardMahasiswa({ onNavigate }) {
   const [antreanAktif, setAntreanAktif] = useState(null);
   const [notifikasiTerbaru, setNotifikasiTerbaru] = useState([]);
   const [pembimbing, setPembimbing] = useState({ pembimbing_1: null, pembimbing_2: null, daftar: [] });
   const [pembimbingLoaded, setPembimbingLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [batalLoading, setBatalLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const token = localStorage.getItem('token');
@@ -68,8 +68,8 @@ export function DashboardMahasiswa({ user, onNavigate }) {
     }
   }
 
-  async function fetchAntreanAktif() {
-    setLoading(true);
+  async function fetchAntreanAktif(quiet = false) {
+    if (!quiet) setLoading(true);
     setErrorMsg('');
     try {
       const res = await fetch('/api/antrean/aktif', {
@@ -91,6 +91,7 @@ export function DashboardMahasiswa({ user, onNavigate }) {
     }
   }
 
+  const refresh = useEffectEvent((quiet=false) => {fetchAntreanAktif(quiet);fetchNotifikasi();});
   useEffect(() => {
     fetchAntreanAktif();
     fetchNotifikasi();
@@ -116,33 +117,6 @@ export function DashboardMahasiswa({ user, onNavigate }) {
     }
   }
 
-  async function handleBatalAntrean(idAntrian) {
-    if (!window.confirm('Apakah Anda yakin ingin membatalkan nomor antrean ini?')) {
-      return;
-    }
-
-    setBatalLoading(true);
-    try {
-      const res = await fetch(`/api/antrean/${idAntrian}/batal`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        alert(json.message || 'Gagal membatalkan nomor antrean.');
-        return;
-      }
-      alert('Antrean bimbingan berhasil dibatalkan.');
-      fetchAntreanAktif();
-    } catch {
-      alert('Terjadi kesalahan saat membatalkan antrean.');
-    } finally {
-      setBatalLoading(false);
-    }
-  }
 
   return (
     <main className="flex-1 p-4 sm:p-6 md:p-8 lg:p-10 max-w-6xl w-full mx-auto box-border">
@@ -323,17 +297,9 @@ export function DashboardMahasiswa({ user, onNavigate }) {
 
             {/* Aksi Cepat Kartu Antrean */}
             <div className="p-6 bg-white flex flex-wrap items-center justify-end gap-3">
-              {antreanAktif.status_antrian === 'Menunggu' && (
-                <button
-                  type="button"
-                  disabled={batalLoading}
-                  onClick={() => handleBatalAntrean(antreanAktif.id_antrian)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <AlertTriangle className="w-4 h-4" />
-                  <span>{batalLoading ? 'Membatalkan...' : 'Batalkan Antrean'}</span>
-                </button>
-              )}
+              <BatalkanAntrean antrean={antreanAktif} onSuccess={async () => {
+                await Promise.all([fetchAntreanAktif(), fetchNotifikasi()]);
+              }} />
 
               <button
                 type="button"

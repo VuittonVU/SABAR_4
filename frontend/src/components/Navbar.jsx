@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from 'react';
 import { Menu, X, ChevronDown, User, LogOut, LayoutDashboard } from "lucide-react";
 
 function getInitials(name) {

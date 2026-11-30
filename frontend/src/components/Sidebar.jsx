@@ -1,4 +1,4 @@
-import React from "react";
+
 import {
   Home,
   Calendar,
@@ -55,11 +55,13 @@ export const Sidebar = ({
         { path: "/kelola-jadwal", label: "Jadwal & Kuota" },
         { path: "/kelola-antrean", label: "Kelola Antrean" },
         { path: "/riwayat", label: "Riwayat Bimbingan" },
+        { path: "/notifikasi", label: "Pusat Notifikasi" },
       ];
     }
     if (role === "admin") {
       return [
         { path: "/dashboard-admin", label: "Dashboard Admin" },
+        { path: "/notifikasi", label: "Pusat Notifikasi" },
       ];
     }
     return [

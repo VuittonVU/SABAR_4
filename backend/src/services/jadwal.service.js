@@ -182,7 +182,7 @@ async function ubah(idDosen, idJadwal, input) {
         const lama = await ambil(client, idDosen, idJadwal, true);
         const data = { ...lama, ...input };
         validasi(data);
-        const peserta = await client.query('SELECT COUNT(*)::int AS jumlah FROM antrian WHERE id_jadwal = $1', [idJadwal]);
+        const peserta = await client.query('SELECT COUNT(*)::int AS jumlah FROM antrian WHERE id_jadwal = $1 AND status_antrian <> \'Dibatalkan\'', [idJadwal]);
         if (data.kuota_mhs < peserta.rows[0].jumlah) {
             throw ApiError.conflict('Kuota tidak boleh kurang dari jumlah peserta terdaftar.');
         }
@@ -214,7 +214,7 @@ async function hapus(idDosen, idJadwal) {
         await kunciDosen(client, idDosen);
         await ambil(client, idDosen, idJadwal, true);
         const { rows } = await client.query('SELECT 1 FROM antrian WHERE id_jadwal=$1 LIMIT 1', [idJadwal]);
-        if (rows.length) throw ApiError.conflict('Jadwal sudah memiliki antrean. Gunakan status Nonaktif.');
+        if (rows.length) throw ApiError.conflict('Jadwal memiliki riwayat antrean, termasuk antrean yang dibatalkan atau selesai. Jadwal tidak dapat dihapus agar riwayat bimbingan tetap tersimpan. Gunakan status Nonaktif.');
         await client.query('DELETE FROM jadwal_bimbingan WHERE id_jadwal=$1 AND id_dosen=$2', [idJadwal, idDosen]);
         return null;
     });

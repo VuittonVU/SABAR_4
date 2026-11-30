@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import './App.css';
 import { AppLayout } from './components/AppLayout.jsx';
 
@@ -24,7 +24,7 @@ const forms = {
     description: 'Masuk untuk membuka ruang bimbingan SABAR.',
     submit: 'Masuk',
     fields: [
-      { name: 'identifier', label: 'NIM atau email', placeholder: 'Masukkan NIM atau email', autoComplete: 'username' },
+      { name: 'identifier', label: 'NIM/username atau email', placeholder: 'Masukkan NIM/username atau email', autoComplete: 'username' },
       { name: 'password', label: 'Kata sandi', placeholder: 'Masukkan kata sandi', type: 'password', autoComplete: 'current-password' },
     ],
   },
@@ -87,7 +87,7 @@ function AuthForm({ path, go, onLoginSuccess }) {
       const password = data.password;
 
       if (!identifier) {
-        setError('Masukkan NIM atau email.');
+        setError('Masukkan NIM/username atau email.');
         return;
       }
       if (!password) {
@@ -126,20 +126,23 @@ function AuthForm({ path, go, onLoginSuccess }) {
       return;
     }
 
-    if (path === '/registrasi') {
-      if (!data.name?.trim()) {
-        setError('Masukkan nama lengkap.');
-        return;
-      }
-      if (data.confirmation !== undefined && data.password !== data.confirmation) {
-        setError('Kedua kata sandi harus sama.');
-        return;
-      }
-      setNotice('Pendaftaran akun mahasiswa akan segera diproses.');
-      return;
+    if ((path === '/registrasi' || path === '/reset-kata-sandi') && data.password !== data.confirmation) {
+      setError('Kedua kata sandi harus sama.'); return;
     }
+    setLoading(true);
+    try {
+      const endpoint = path === '/registrasi' ? 'register' : path === '/lupa-kata-sandi' ? 'forgot-password' : 'reset-password';
+      const payload = path === '/registrasi' ? { nama: data.name, nim: data.nim, email: data.email, password: data.password }
+        : path === '/lupa-kata-sandi' ? {email:data.email}
+        : {token: new URLSearchParams(window.location.hash.slice(1)).get('token'), password:data.password};
+      const response = await fetch(`/api/auth/${endpoint}`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || 'Permintaan gagal.');
+      setNotice(path === '/registrasi' ? 'Akun mahasiswa berhasil dibuat. Silakan masuk.' : result.message);
+      if (path === '/reset-kata-sandi') window.history.replaceState(null,'',window.location.pathname);
+    } catch(err) {setError(err.message || 'Server tidak dapat dihubungi.');}
+    finally {setLoading(false);}
 
-    setNotice('Form sudah diperiksa. Pengiriman belum tersedia.');
   }
 
   return <>
@@ -162,7 +165,7 @@ function AuthForm({ path, go, onLoginSuccess }) {
     <p className="alternate">
       {path === '/login' ? <>Belum punya akun mahasiswa? <RouteLink to="/registrasi" go={go}>Daftar</RouteLink></>
         : <RouteLink to="/login" go={go}>Kembali ke halaman masuk</RouteLink>}
-      {path === '/lupa-kata-sandi' && <> · <RouteLink to="/reset-kata-sandi" go={go}>Pratinjau reset</RouteLink></>}
+
     </p>
   </>;
 }
@@ -230,16 +233,18 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
+  const redirect = useEffectEvent(go);
+
   // Jika sudah login dan mengakses root atau login, arahkan ke dashboard yang sesuai
   useEffect(() => {
     if ((path === '/' || path === '/login') && currentUser) {
       const role = (currentUser.role || '').toLowerCase();
       if (role === 'dosen') {
-        go('/dashboard-dosen');
+        const timer=setTimeout(() => redirect('/dashboard-dosen'),0); return () => clearTimeout(timer);
       } else if (role === 'admin') {
-        go('/dashboard-admin');
+        const timer=setTimeout(() => redirect('/dashboard-admin'),0); return () => clearTimeout(timer);
       } else if (role === 'mahasiswa') {
-        go('/dashboard-mahasiswa');
+        const timer=setTimeout(() => redirect('/dashboard-mahasiswa'),0); return () => clearTimeout(timer);
       }
     }
   }, [path, currentUser]);
@@ -289,6 +294,15 @@ export default function App() {
   };
 
   if (authenticatedPages[path]) {
+    const role = currentUser?.role?.toLowerCase();
+    const allowed = {
+      '/dashboard-dosen':['dosen'], '/kelola-jadwal':['dosen'], '/kelola-antrean':['dosen'], '/riwayat':['dosen'],
+      '/dashboard-mahasiswa':['mahasiswa'], '/ambil-antrean':['mahasiswa'], '/berkas-revisi':['mahasiswa'],
+      '/dashboard-admin':['admin'], '/profil':['dosen','mahasiswa','admin'], '/notifikasi':['dosen','mahasiswa','admin'],
+    };
+    if (!localStorage.getItem('token') || !allowed[path]?.includes(role)) {
+      return <main className="p-8"><h1>Akses tidak tersedia</h1><p>Silakan masuk menggunakan akun yang sesuai.</p><button onClick={handleLogout}>Kembali ke login</button></main>;
+    }
     const page = authenticatedPages[path];
     return (
       <AppLayout

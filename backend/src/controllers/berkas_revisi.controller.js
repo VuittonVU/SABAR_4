@@ -12,6 +12,7 @@ async function unggah(req, res, next) {
         const statusRevisi = req.body?.status_revisi;
 
         if (!idAntrian) {
+            await require('../utils/storage').hapusBerkasFisik(req.file?.path);
             return next(ApiError.badRequest('ID antrean wajib disertakan.'));
         }
         if (!req.file) {

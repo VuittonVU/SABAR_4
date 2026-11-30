@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from 'react';
 import { Sidebar } from "./Sidebar.jsx";
 import { Navbar } from "./Navbar.jsx";
 
@@ -22,7 +22,8 @@ export const AppLayout = ({
 
   // Auto close mobile drawer on route change
   useEffect(() => {
-    setIsMobileOpen(false);
+    const timer = setTimeout(() => setIsMobileOpen(false), 0);
+    return () => clearTimeout(timer);
   }, [currentPath]);
 
   const toggleSidebar = () => {
@@ -33,7 +34,7 @@ export const AppLayout = ({
         const next = !prev;
         try {
           localStorage.setItem("sabar_sidebar_collapsed", String(next));
-        } catch {}
+        } catch { /* Storage or optional reload is unavailable. */ }
         return next;
       });
     }
