@@ -18,7 +18,7 @@ async function ambilRiwayat(idPengguna, peran) {
         filterClause = 'WHERE j.id_dosen = $1';
     } else if (peran === 'Mahasiswa') {
         filterClause = 'WHERE a.id_mahasiswa = $1';
-    } else {
+    } else if (peran !== 'Admin') {
         throw ApiError.forbidden('Peran tidak memiliki hak akses melihat riwayat.');
     }
 
@@ -72,7 +72,7 @@ async function ambilRiwayat(idPengguna, peran) {
     // Ambil berkas revisi
     const { rows: berkasRows } = await query(`
         SELECT b.id_berkas, b.id_antrian, b.id_pengunggah, b.nama_file, b.tipe_berkas,
-               b.ukuran_file, b.status_revisi, b.storage_path,
+               b.ukuran_file, b.status_revisi, b.versi, b.storage_path,
                to_char(b.waktu_upload, 'YYYY-MM-DD HH24:MI:SS') AS waktu_upload,
                p.nama AS nama_pengunggah,
                r.nama AS peran_pengunggah
