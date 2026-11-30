@@ -1,2 +1,6 @@
 .env
 node_modules
+logs/
+*.log
+storage/private_berkas/*
+!storage/private_berkas/.gitkeep

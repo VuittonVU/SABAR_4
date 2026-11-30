@@ -73,8 +73,20 @@ async function ubahCatatan(idAntrian, idCatatan, idDosen, isiCatatan) {
     });
 }
 
+async function hapusCatatan(idAntrian, idCatatan, idDosen) {
+    return transaction(async (client) => {
+        const { rowCount } = await client.query(`
+            DELETE FROM catatan_bimbingan
+            WHERE id_antrian = $1 AND id_catatan = $2 AND id_penulis = $3
+        `, [idAntrian, idCatatan, idDosen]);
+
+        return rowCount > 0;
+    });
+}
+
 module.exports = {
     ambilCatatan,
     tambahCatatan,
     ubahCatatan,
+    hapusCatatan,
 };
